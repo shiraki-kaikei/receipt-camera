@@ -136,7 +136,12 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
     <h2><span class="no">2</span>撮る・入れる</h2>
     <p class="lock">先に「1」で会社を選ぶと押せるようになります</p>
     <button type="button" class="btn red" id="camPhoto">写真を続けて撮る<small>何枚でも。間違えた写真は×で消せます</small></button>
-    <button type="button" class="btn red" id="camVideo">動画で撮る<small>長くなったら一度止めて、続けて次を撮れます</small></button>
+    <button type="button" class="btn red" id="odVid">動画をOneDriveで入れる（速い）<small>携帯で撮った動画を、この会社の「未処理」へ直接送ります</small></button>
+    <div id="odHelp" class="hide" style="border:2px solid var(--red);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--redbg);font-size:15px;line-height:1.7">
+      <b>OneDriveアプリで</b><br>① 上に会社名と「未処理」が出ているか見る<br>② 右下の「＋」を押す<br>③「アップロード」を押す<br>④ 撮った動画を選ぶ（何本でも）<br>⑤ このアプリに戻る → 入った本数が下に出ます<br><small style="color:var(--sub)">送るのはOneDriveが後ろで続けます。画面を閉じても大丈夫です。</small>
+    </div>
+    <div class="msg" id="mOd"></div>
+    <button type="button" class="btn lt" id="camVideo">アプリの中で動画を撮る（遅い）<small>OneDriveが使えないときだけ。長くなったら一度止めて続けて撮れます</small></button>
     <label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:2px 2px 10px"><input type="checkbox" id="scanOn" style="width:22px;height:22px"> 写真をスキャンのように白く仕上げて軽くする（ふだんはこのまま）</label>
     <label class="drop" id="drop"><b>写真・動画・PDFを選んで入れる</b><small>押して選ぶ。パソコンはここへドラッグ＆ドロップ、またはCtrl＋Vで貼り付けても入ります</small><input type="file" id="pickF" multiple accept="image/*,video/*,application/pdf"></label>
     <div class="msg" id="m2"></div>
@@ -665,11 +670,35 @@ $("#tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dat
 $("#rng").onclick=e=>{const b=e.target.closest("button");if(!b)return;rg=+b.dataset.r;renderList();$("#coSel").focus()};
 $("#recent").onclick=e=>{const b=e.target.closest("button");if(b)choose(cos.find(c=>c.id===b.dataset.id))};
 $("#coSel").onchange=()=>{const c=cos.find(x=>x.id===$("#coSel").value);if(c)choose(c)};
-$("#change").onclick=()=>{show("#pick",true);show("#chosen",false);$("#q").value="";renderList()};
+$("#change").onclick=()=>{odAt=0;show("#odHelp",false);msg("#mOd","");show("#pick",true);show("#chosen",false);$("#q").value="";renderList()};
 $("#addOpen").onclick=()=>{show("#add",$("#add").classList.contains("hide"));$("#aName").value=$("#q").value&&!/^\d+$/.test($("#q").value.trim())?$("#q").value.trim():"";$("#aCode").value=/^\d+$/.test($("#q").value.trim())?$("#q").value.trim():""};
 $("#addGo").onclick=addCo;
 $("#reload").onclick=async()=>{try{await loadCos()}catch(e){msg("#m1","読み込めませんでした（"+e.message+"）","ng")}};
 $("#camPhoto").onclick=()=>openCam("photo");$("#camVideo").onclick=()=>openCam("video");
+let odAt=0,odBase=0,odCo=null;
+async function odVideo(){
+  const c=sel;if(!c)return;msg("#mOd","OneDriveを開いています…");
+  try{
+    if(!c.unpUrl){
+      if(c.direct){const j=await g(`/drives/${c.drive}/items/${c.id}?$select=webUrl`);c.unpUrl=j.webUrl}
+      else{await scan(c);if(!c.unpUrl){const id=await unproc(c);const j=await g(`/drives/${c.drive}/items/${id}?$select=webUrl`);c.unpUrl=j.webUrl}}
+    }
+    try{await scan(c)}catch(e){}
+    odBase=(stMap[c.id]&&stMap[c.id].pend.length)||0;odAt=Date.now();odCo=c;show("#odHelp",true);
+    const u=c.unpUrl;
+    if(/Android/i.test(navigator.userAgent))location.href="intent://"+u.replace(/^https:\/\//,"")+"#Intent;scheme=https;package=com.microsoft.skydrive;S.browser_fallback_url="+encodeURIComponent(u)+";end";
+    else{const w=window.open(u,"_blank");if(!w)location.href=u}
+    msg("#mOd","");
+  }catch(e){msg("#mOd","OneDriveを開けませんでした（"+e.message+"）","ng")}
+}
+$("#odVid").onclick=odVideo;
+document.addEventListener("visibilitychange",async()=>{
+  if(document.visibilityState!=="visible"||!odAt||!odCo||sel!==odCo)return;
+  const c=odCo;msg("#mOd","未処理フォルダーを確認しています…");
+  try{await scan(c);const n=stMap[c.id].pend.length-odBase;if(sel===c)$("#coSt").textContent=stLine(c);
+    msg("#mOd",n>0?`未処理に新しく ${n}件 入りました。まだ送っている途中の分は、少し待ってからもう一度このアプリに戻ると数え直します。`:"まだ入っていません。OneDriveで送っている途中なら、少し待ってからもう一度このアプリに戻ってください。",n>0?"ok":"")}
+  catch(e){msg("#mOd","確認できませんでした（"+e.message+"）","ng")}
+});
 $("#shut").onclick=shutter;$("#camDone").onclick=camDone;$("#camLight").onclick=toggleLight;
 $("#pickF").onchange=e=>{addFiles(e.target.files);e.target.value=""};
 document.addEventListener("paste",e=>{const f=e.clipboardData&&e.clipboardData.files;if(f&&f.length){e.preventDefault();addFiles(f)}});
