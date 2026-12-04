@@ -137,6 +137,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
     <p class="lock">先に「1」で会社を選ぶと押せるようになります</p>
     <button type="button" class="btn red" id="camPhoto">写真を続けて撮る<small>何枚でも。間違えた写真は×で消せます</small></button>
     <button type="button" class="btn red" id="camVideo">動画で撮る<small>長くなったら一度止めて、続けて次を撮れます</small></button>
+    <label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:2px 2px 10px"><input type="checkbox" id="scanOn" style="width:22px;height:22px"> 写真をスキャンのように白く仕上げて軽くする（ふだんはこのまま）</label>
     <label class="drop" id="drop"><b>写真・動画・PDFを選んで入れる</b><small>押して選ぶ。パソコンはここへドラッグ＆ドロップ、またはCtrl＋Vで貼り付けても入ります</small><input type="file" id="pickF" multiple accept="image/*,video/*,application/pdf"></label>
     <div class="msg" id="m2"></div>
     <div class="tray" id="tray"></div>
@@ -457,6 +458,21 @@ async function toJpeg(src,max,q){
   const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",q));if(!blob)throw new Error("画像を作れませんでした");
   return{blob,w,h,url:URL.createObjectURL(blob)};
 }
+let SCAN=true;try{SCAN=localStorage.getItem("scanLite")!=="0"}catch(e){}
+/* スキャン仕上げ：切り取りはせず、影を消して紙を白くし、軽いJPEGにする */
+async function scanLite(src){
+  const W0=src.videoWidth||src.naturalWidth||src.width,H0=src.videoHeight||src.naturalHeight||src.height,s=Math.min(1,2200/Math.max(W0,H0)),W=Math.round(W0*s),H=Math.round(H0*s);
+  const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(src,0,0,W,H);
+  const id=g.getImageData(0,0,W,H),p=id.data,bw=Math.max(8,Math.round(W/24)),bh=Math.max(8,Math.round(H/24));
+  const b=document.createElement("canvas");b.width=bw;b.height=bh;const bg=b.getContext("2d",{willReadFrequently:true});bg.filter="blur(2px)";bg.drawImage(c,0,0,bw,bh);const bd=bg.getImageData(0,0,bw,bh).data;
+  for(let y=0;y<H;y++){const by=Math.min(bh-1,(y*bh/H)|0);for(let x=0;x<W;x++){const bx=Math.min(bw-1,(x*bw/W)|0),bi=(by*bw+bx)*4,k=(y*W+x)*4,L=Math.max(60,(bd[bi]*77+bd[bi+1]*150+bd[bi+2]*29)>>8);
+    for(let ch=0;ch<3;ch++){let v=p[k+ch]*245/L;v=(v-128)*1.15+128;p[k+ch]=v<0?0:v>255?255:v}}}
+  g.putImageData(id,0,0);
+  const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.8));if(!blob)throw new Error("画像を作れませんでした");
+  return{blob,w:W,h:H,url:URL.createObjectURL(blob)};
+}
+const photoJ=async src=>{if(SCAN){try{return await scanLite(src)}catch(e){}}return await toJpeg(src,2600,.92)};
+try{const sc=document.getElementById("scanOn");sc.checked=SCAN;sc.addEventListener("change",e=>{SCAN=e.target.checked;try{localStorage.setItem("scanLite",SCAN?"1":"0")}catch(x){}})}catch(e){}
 async function addFiles(fs){
   fs=[...fs].filter(f=>f&&f.size>0);if(!fs.length)return;
   if(!sel){msg("#m1","先に会社を選んでください","ng");$("#s1").scrollIntoView({behavior:"smooth"});return}
@@ -465,7 +481,7 @@ async function addFiles(fs){
     try{
       if(f.type==="application/pdf"||/\.pdf$/i.test(f.name))items.push({kind:"file",blob:f,name:f.name||"資料.pdf"});
       else if(/^video\//.test(f.type)||/\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name))items.push({kind:"video",blob:f,name:f.name,ext:(f.name.match(/\.[A-Za-z0-9]{2,4}$/)||[".mp4"])[0].toLowerCase()});
-      else{const j=await toJpeg(await bmp(f),2600,.92);items.push({kind:"photo",...j})}
+      else{const j=await photoJ(await bmp(f));items.push({kind:"photo",...j})}
     }catch(e){ng++}
   }
   renderTray();if(ng)msg("#m2",`${ng}件は読めませんでした`,"ng");
@@ -520,7 +536,7 @@ async function shutter(){
   const v=$("#cv");if(!v.videoWidth)return;
   if(camMode==="photo"){
     const f=$("#flash");f.style.opacity=.8;setTimeout(()=>f.style.opacity=0,120);if(navigator.vibrate)navigator.vibrate(30);
-    try{const j=await toJpeg(v,4000,.9);const it={kind:"photo",...j};camShots.push(it);stripAdd(it);camTop()}catch(e){}
+    try{const j=await photoJ(v);const it={kind:"photo",...j};camShots.push(it);stripAdd(it);camTop()}catch(e){}
     return;
   }
   if(rec&&rec.state==="recording"){rec.stop();return}
