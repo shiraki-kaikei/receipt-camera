@@ -702,9 +702,7 @@ async function odVideo(hp){
 $("#odVid").onclick=()=>odVideo();$("#odScan").onclick=()=>odVideo("#odScanHelp");
 let odN=0,odB=null;
 const AND=/Android/i.test(navigator.userAgent);
-$("#odShot").onclick=()=>{if(!AND){$("#odIn").click();return}
-  show("#odSave",false);show("#odFlow",true);$("#odName").textContent="撮った動画は、いつもどおり携帯のアルバムに入ります。撮り終わったらこのアプリに戻って③を押します。";
-  msg("#mOd","");location.href="intent:#Intent;action=android.media.action.VIDEO_CAMERA;end"};
+$("#odShot").onclick=()=>{show("#odSave",true);$("#odIn").click()};
 $("#odIn").onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f||!sel)return;
   const d=new Date(),stamp=`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
   const ext=((f.name||"").match(/\.[A-Za-z0-9]{2,4}$/)||[".mp4"])[0].toLowerCase(),nm=`${sel.code?sel.code+"_":""}${stamp}_動画${ext}`;
