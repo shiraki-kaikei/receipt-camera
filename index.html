@@ -136,7 +136,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
     <h2><span class="no">2</span>撮る・入れる</h2>
     <p class="lock">先に「1」で会社を選ぶと押せるようになります</p>
     <button type="button" class="btn red" id="camPhoto">写真を続けて撮る<small>音なし。何枚でも。間違えた写真は×で消せます</small></button>
-    <label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:2px 2px 10px"><input type="checkbox" id="scanOn" style="width:22px;height:22px"> 写真をスキャンのように白く仕上げて軽くする（ふだんはこのまま）</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:2px 2px 10px"><input type="checkbox" id="scanOn" style="width:22px;height:22px"> 写真をスキャンのように白く仕上げて軽くする（使うときだけチェック）</label>
     <button type="button" class="btn red" id="odShot">動画を撮る<small>撮り終わると、そのまま選んだ会社の「未処理」へ送ります</small></button>
     <input type="file" id="odIn" accept="video/*" capture="environment" hidden>
     <div class="msg" id="mOd"></div>
@@ -460,7 +460,7 @@ async function toJpeg(src,max,q){
   const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",q));if(!blob)throw new Error("画像を作れませんでした");
   return{blob,w,h,url:URL.createObjectURL(blob)};
 }
-let SCAN=true;try{SCAN=localStorage.getItem("scanLite")!=="0"}catch(e){}
+let SCAN=false;try{SCAN=localStorage.getItem("scanLite2")==="1"}catch(e){}
 /* スキャン仕上げ：切り取りはせず、影を消して紙を白くし、軽いJPEGにする */
 async function scanLite(src){
   const W0=src.videoWidth||src.naturalWidth||src.width,H0=src.videoHeight||src.naturalHeight||src.height,s=Math.min(1,2200/Math.max(W0,H0)),W=Math.round(W0*s),H=Math.round(H0*s);
@@ -474,7 +474,7 @@ async function scanLite(src){
   return{blob,w:W,h:H,url:URL.createObjectURL(blob)};
 }
 const photoJ=async src=>{if(SCAN){try{return await scanLite(src)}catch(e){}}return await toJpeg(src,2600,.92)};
-try{const sc=document.getElementById("scanOn");sc.checked=SCAN;sc.addEventListener("change",e=>{SCAN=e.target.checked;try{localStorage.setItem("scanLite",SCAN?"1":"0")}catch(x){}})}catch(e){}
+try{const sc=document.getElementById("scanOn");sc.checked=SCAN;sc.addEventListener("change",e=>{SCAN=e.target.checked;try{localStorage.setItem("scanLite2",SCAN?"1":"0")}catch(x){}})}catch(e){}
 async function addFiles(fs){
   fs=[...fs].filter(f=>f&&f.size>0);if(!fs.length)return;
   if(!sel){msg("#m1","先に会社を選んでください","ng");$("#s1").scrollIntoView({behavior:"smooth"});return}
