@@ -135,7 +135,11 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
   <section class="card dis" id="s2">
     <h2><span class="no">2</span>撮る・入れる</h2>
     <p class="lock">先に「1」で会社を選ぶと押せるようになります</p>
-    <button type="button" class="btn red" id="camPhoto">写真を続けて撮る<small>何枚でも。間違えた写真は×で消せます</small></button>
+    <button type="button" class="btn red" id="odScan">写真をOneDriveのスキャンで入れる（速い）<small>この会社の「未処理」がOneDriveで開きます。何枚でも1つのPDFにまとまります</small></button>
+    <div id="odScanHelp" class="hide" style="border:2px solid var(--red);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--redbg);font-size:15px;line-height:1.7">
+      <b>OneDriveが開いたら</b><br>・上に会社名と「未処理」が出ているか見る<br>・右下の「＋」→「スキャン」<br>・領収書を写して撮る。次の1枚は「＋（追加）」で続けて撮る<br>・撮り終わったら「完了」→ 名前と場所はそのままで「保存」<br>・このアプリに戻る → 入った件数が下に出ます
+    </div>
+    <button type="button" class="btn lt" id="camPhoto">アプリの中で写真を続けて撮る<small>音なし。何枚でも。間違えた写真は×で消せます</small></button>
     <button type="button" class="btn red" id="odShot">① 動画を撮る<small>携帯のカメラが開きます。撮り終わったら下の②③へ</small></button>
     <input type="file" id="odIn" accept="video/*" capture="environment" hidden>
     <div id="odFlow" class="hide" style="border:2px solid var(--red);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--redbg)">
@@ -674,13 +678,13 @@ $("#tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dat
 $("#rng").onclick=e=>{const b=e.target.closest("button");if(!b)return;rg=+b.dataset.r;renderList();$("#coSel").focus()};
 $("#recent").onclick=e=>{const b=e.target.closest("button");if(b)choose(cos.find(c=>c.id===b.dataset.id))};
 $("#coSel").onchange=()=>{const c=cos.find(x=>x.id===$("#coSel").value);if(c)choose(c)};
-$("#change").onclick=()=>{odAt=0;odN=0;show("#odFlow",false);msg("#mOd","");show("#pick",true);show("#chosen",false);$("#q").value="";renderList()};
+$("#change").onclick=()=>{odAt=0;odN=0;show("#odFlow",false);show("#odScanHelp",false);msg("#mOd","");show("#pick",true);show("#chosen",false);$("#q").value="";renderList()};
 $("#addOpen").onclick=()=>{show("#add",$("#add").classList.contains("hide"));$("#aName").value=$("#q").value&&!/^\d+$/.test($("#q").value.trim())?$("#q").value.trim():"";$("#aCode").value=/^\d+$/.test($("#q").value.trim())?$("#q").value.trim():""};
 $("#addGo").onclick=addCo;
 $("#reload").onclick=async()=>{try{await loadCos()}catch(e){msg("#m1","読み込めませんでした（"+e.message+"）","ng")}};
 $("#camPhoto").onclick=()=>openCam("photo");$("#camVideo").onclick=()=>openCam("video");
 let odAt=0,odBase=0,odCo=null;
-async function odVideo(){
+async function odVideo(hp){
   const c=sel;if(!c)return;msg("#mOd","OneDriveを開いています…");
   try{
     if(!c.unpUrl){
@@ -688,14 +692,14 @@ async function odVideo(){
       else{await scan(c);if(!c.unpUrl){const id=await unproc(c);const j=await g(`/drives/${c.drive}/items/${id}?$select=webUrl`);c.unpUrl=j.webUrl}}
     }
     try{await scan(c)}catch(e){}
-    odBase=(stMap[c.id]&&stMap[c.id].pend.length)||0;odAt=Date.now();odCo=c;
+    odBase=(stMap[c.id]&&stMap[c.id].pend.length)||0;odAt=Date.now();odCo=c;if(hp)show(hp,true);
     const u=c.unpUrl;
     if(/Android/i.test(navigator.userAgent))location.href="intent://"+u.replace(/^https:\/\//,"")+"#Intent;scheme=https;package=com.microsoft.skydrive;S.browser_fallback_url="+encodeURIComponent(u)+";end";
     else{const w=window.open(u,"_blank");if(!w)location.href=u}
     msg("#mOd","");
   }catch(e){msg("#mOd","OneDriveを開けませんでした（"+e.message+"）","ng")}
 }
-$("#odVid").onclick=odVideo;
+$("#odVid").onclick=()=>odVideo();$("#odScan").onclick=()=>odVideo("#odScanHelp");
 let odN=0,odB=null;
 const AND=/Android/i.test(navigator.userAgent);
 $("#odShot").onclick=()=>{if(!AND){$("#odIn").click();return}
