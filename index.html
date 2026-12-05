@@ -135,16 +135,11 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
   <section class="card dis" id="s2">
     <h2><span class="no">2</span>撮る・入れる</h2>
     <p class="lock">先に「1」で会社を選ぶと押せるようになります</p>
-    <a class="btn red" id="odScan" href="#" target="_blank" rel="noopener">写真をOneDriveのスキャンで入れる（速い）<small>この会社の「未処理」がOneDriveで開きます。何枚でも1つのPDFにまとまります</small></a>
-    <div id="odScanHelp" class="hide" style="border:2px solid var(--red);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--redbg);font-size:15px;line-height:1.7">
-      <b>OneDriveが開いたら</b><br>・上に会社名と「未処理」が出ているか見る<br>・右下の「＋」→「スキャン」<br>・領収書を写して撮る。次の1枚は「＋（追加）」で続けて撮る<br>・撮り終わったら「完了」→ 名前と場所はそのままで「保存」<br>・このアプリに戻る → 入った件数が下に出ます
-    </div>
-    <button type="button" class="btn lt" id="camPhoto">アプリの中で写真を続けて撮る<small>音なし。何枚でも。間違えた写真は×で消せます</small></button>
+    <button type="button" class="btn red" id="camPhoto">写真を続けて撮る<small>音なし。何枚でも。間違えた写真は×で消せます</small></button>
+    <label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:2px 2px 10px"><input type="checkbox" id="scanOn" style="width:22px;height:22px"> 写真をスキャンのように白く仕上げて軽くする（ふだんはこのまま）</label>
     <button type="button" class="btn red" id="odShot">動画を撮る<small>撮り終わると、そのまま選んだ会社の「未処理」へ送ります</small></button>
     <input type="file" id="odIn" accept="video/*" capture="environment" hidden>
     <div class="msg" id="mOd"></div>
-    <button type="button" class="btn lt" id="camVideo">アプリの中のカメラで動画を撮る<small>上のボタンでカメラが開かないときだけ使います</small></button>
-    <label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:2px 2px 10px"><input type="checkbox" id="scanOn" style="width:22px;height:22px"> 写真をスキャンのように白く仕上げて軽くする（ふだんはこのまま）</label>
     <label class="drop" id="drop"><b>写真・動画・PDFを選んで入れる</b><small>押して選ぶ。パソコンはここへドラッグ＆ドロップ、またはCtrl＋Vで貼り付けても入ります</small><input type="file" id="pickF" multiple accept="image/*,video/*,application/pdf"></label>
     <div class="msg" id="m2"></div>
     <div class="tray" id="tray"></div>
@@ -672,11 +667,11 @@ $("#tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dat
 $("#rng").onclick=e=>{const b=e.target.closest("button");if(!b)return;rg=+b.dataset.r;renderList();$("#coSel").focus()};
 $("#recent").onclick=e=>{const b=e.target.closest("button");if(b)choose(cos.find(c=>c.id===b.dataset.id))};
 $("#coSel").onchange=()=>{const c=cos.find(x=>x.id===$("#coSel").value);if(c)choose(c)};
-$("#change").onclick=()=>{odAt=0;show("#odScanHelp",false);msg("#mOd","");show("#pick",true);show("#chosen",false);$("#q").value="";renderList()};
+$("#change").onclick=()=>{odAt=0;msg("#mOd","");show("#pick",true);show("#chosen",false);$("#q").value="";renderList()};
 $("#addOpen").onclick=()=>{show("#add",$("#add").classList.contains("hide"));$("#aName").value=$("#q").value&&!/^\d+$/.test($("#q").value.trim())?$("#q").value.trim():"";$("#aCode").value=/^\d+$/.test($("#q").value.trim())?$("#q").value.trim():""};
 $("#addGo").onclick=addCo;
 $("#reload").onclick=async()=>{try{await loadCos()}catch(e){msg("#m1","読み込めませんでした（"+e.message+"）","ng")}};
-$("#camPhoto").onclick=()=>openCam("photo");$("#camVideo").onclick=()=>openCam("video");
+$("#camPhoto").onclick=()=>openCam("photo");
 let odAt=0,odBase=0,odCo=null;
 async function prepOd(c,quiet){
   try{
@@ -686,13 +681,12 @@ async function prepOd(c,quiet){
   }catch(e){if(!quiet&&sel===c)msg("#mOd","OneDriveの場所を調べられませんでした（"+e.message+"）","ng")}
 }
 function odHref(u){return /Android/i.test(navigator.userAgent)?"intent://"+u.replace(/^https:\/\//,"")+"#Intent;scheme=https;package=com.microsoft.skydrive;S.browser_fallback_url="+encodeURIComponent(u)+";end":u}
-function setOdLinks(c){const u=c&&c.unpUrl;["#odScan"].forEach(x=>{$(x).href=u?odHref(u):"#"})}
+function setOdLinks(c){const u=c&&c.unpUrl;[].forEach(x=>{$(x).href=u?odHref(u):"#"})}
 function odVideo(e,hp){
   const c=sel;if(!c){e.preventDefault();return}
   if(!c.unpUrl){e.preventDefault();msg("#mOd","この会社の「未処理」の場所を調べています…");prepOd(c).then(()=>{setOdLinks(c);if(c.unpUrl)msg("#mOd","準備できました。もう一度押してください。","ok")});return}
   odBase=(stMap[c.id]&&stMap[c.id].pend.length)||0;odAt=Date.now();odCo=c;if(hp)show(hp,true);msg("#mOd","");
 }
-$("#odScan").onclick=e=>odVideo(e,"#odScanHelp");
 $("#odShot").onclick=()=>$("#odIn").click();
 $("#odIn").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f||!sel)return;
   await addFiles([f]);
