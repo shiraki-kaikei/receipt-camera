@@ -446,7 +446,7 @@ async function scanLite(src){
 const photoJ=async src=>{if(SCAN){try{return await scanLite(src)}catch(e){}}return await toJpeg(src,2600,.92)};
 
 /* ===== ボタン ===== */
-$("#login").onclick=()=>{ls.set("after",{u:location.href,t:Date.now()});location.href="./"};
+$("#login").onclick=()=>{ls.set("after",{u:location.href,t:Date.now()});location.href="./?t="+Date.now()};
 $("#logout").onclick=()=>{tok=null;ls.del("tok");location.reload()};
 document.querySelectorAll(".kind button").forEach(b=>b.onclick=async()=>{
   if(busy)return;kind=b.dataset.k;ls.set("nenKind",kind);pickCo(null);$("#q").value="";step();
