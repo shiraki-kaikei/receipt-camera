@@ -440,7 +440,7 @@ async function choose(c){
   $("#cCode").textContent=c.code||c.cat||"";$("#cName").textContent=c.name;show("#pick",false);show("#chosen",true);
   ["#s2","#s3","#s4"].forEach(s=>$(s).classList.remove("dis"));["#ask3","#askJ","#askI","#askA"].forEach(s=>show(s,false));msg("#m3","");upd();
   $("#coSt").textContent=stLine(c);
-  try{await scan(c);if(sel===c)$("#coSt").textContent=stLine(c)}catch(e){if(sel===c)$("#coSt").textContent="状態を確認できませんでした（"+e.message+"）"}
+  try{await scan(c);if(sel===c)$("#coSt").textContent=stLine(c);if(!c.unpUrl)prepOd(c,true)}catch(e){if(sel===c)$("#coSt").textContent="状態を確認できませんでした（"+e.message+"）"}
 }
 async function addCo(){
   const k=$("#aCat").value,code=$("#aCode").value.normalize("NFKC").trim(),name=$("#aName").value.trim();
@@ -684,20 +684,19 @@ $("#addGo").onclick=addCo;
 $("#reload").onclick=async()=>{try{await loadCos()}catch(e){msg("#m1","読み込めませんでした（"+e.message+"）","ng")}};
 $("#camPhoto").onclick=()=>openCam("photo");$("#camVideo").onclick=()=>openCam("video");
 let odAt=0,odBase=0,odCo=null;
-async function odVideo(hp){
-  const c=sel;if(!c)return;msg("#mOd","OneDriveを開いています…");
+async function prepOd(c,quiet){
   try{
-    if(!c.unpUrl){
-      if(c.direct){const j=await g(`/drives/${c.drive}/items/${c.id}?$select=webUrl`);c.unpUrl=j.webUrl}
-      else{await scan(c);if(!c.unpUrl){const id=await unproc(c);const j=await g(`/drives/${c.drive}/items/${id}?$select=webUrl`);c.unpUrl=j.webUrl}}
-    }
-    try{await scan(c)}catch(e){}
-    odBase=(stMap[c.id]&&stMap[c.id].pend.length)||0;odAt=Date.now();odCo=c;if(hp)show(hp,true);
-    const u=c.unpUrl;
-    if(/Android/i.test(navigator.userAgent))location.href="intent://"+u.replace(/^https:\/\//,"")+"#Intent;scheme=https;package=com.microsoft.skydrive;S.browser_fallback_url="+encodeURIComponent(u)+";end";
-    else{const w=window.open(u,"_blank");if(!w)location.href=u}
-    msg("#mOd","");
-  }catch(e){msg("#mOd","OneDriveを開けませんでした（"+e.message+"）","ng")}
+    if(c.direct){const j=await g(`/drives/${c.drive}/items/${c.id}?$select=webUrl`);c.unpUrl=j.webUrl}
+    else{await scan(c);if(!c.unpUrl){const id=await unproc(c);const j=await g(`/drives/${c.drive}/items/${id}?$select=webUrl`);c.unpUrl=j.webUrl}}
+    if(!quiet&&sel===c)msg("#mOd","準備できました。もう一度ボタンを押してください。","ok");
+  }catch(e){if(!quiet&&sel===c)msg("#mOd","OneDriveの場所を調べられませんでした（"+e.message+"）","ng")}
+}
+function odVideo(hp){
+  const c=sel;if(!c)return;const u=c.unpUrl;
+  if(!u){msg("#mOd","この会社の「未処理」の場所を調べています…");prepOd(c);return}
+  odBase=(stMap[c.id]&&stMap[c.id].pend.length)||0;odAt=Date.now();odCo=c;if(hp)show(hp,true);msg("#mOd","");
+  if(/Android/i.test(navigator.userAgent))location.href="intent://"+u.replace(/^https:\/\//,"")+"#Intent;scheme=https;package=com.microsoft.skydrive;S.browser_fallback_url="+encodeURIComponent(u)+";end";
+  else{const w=window.open(u,"_blank");if(!w)location.href=u}
 }
 $("#odVid").onclick=()=>odVideo();$("#odScan").onclick=()=>odVideo("#odScanHelp");
 let odN=0,odB=null;
