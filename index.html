@@ -716,6 +716,7 @@ window.addEventListener("beforeunload",e=>{if(busy||items.length){e.preventDefau
 /* ===== はじめ ===== */
 (async()=>{
   try{await handleRedirect()}catch(e){msg("#loginMsg",e.message,"ng")}
+  {const af=ls.get("after",null);if(af){ls.del("after");if(tok&&af.u&&Date.now()-af.t<900000&&af.u.indexOf(location.origin)===0){location.replace(af.u);return}}}
   renderDest();view("m");if(!tok)return;
   try{const me=await g("/me?$select=displayName,userPrincipalName");$("#who").textContent="サインイン中："+(me.userPrincipalName||me.displayName||"")}catch(e){if(e.login){view("m");return}}
   cos=ls.get("cos:"+dest.id,[]);renderList();
