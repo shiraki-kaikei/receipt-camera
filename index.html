@@ -283,10 +283,13 @@ const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,
 const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
 const REDIR=location.origin+location.pathname;
 let tok=ls.get("tok",null);
-async function login(){
-  const v=rnd(48),stt=rnd(16),ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)));
-  ls.set("pkce",{v,stt});
-  const p=new URLSearchParams({client_id:CLIENT_ID,response_type:"code",redirect_uri:REDIR,scope:SCOPE,state:stt,code_challenge:ch,code_challenge_method:"S256",prompt:"select_account"});
+async function login(silent){
+  const v=rnd(48),stt=rnd(16),ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v))),hint=ls.get("hint","");
+  ls.set("pkce",{v,stt,silent:!!silent});
+  const q={client_id:CLIENT_ID,response_type:"code",redirect_uri:REDIR,scope:SCOPE,state:stt,code_challenge:ch,code_challenge_method:"S256"};
+  if(silent)q.prompt="none";else if(!hint)q.prompt="select_account";
+  if(hint)q.login_hint=hint;
+  const p=new URLSearchParams(q);
   location.href=AUTH+"/authorize?"+p;
 }
 async function tokenReq(body){
@@ -299,8 +302,8 @@ async function handleRedirect(){
   const u=new URL(location.href),code=u.searchParams.get("code"),err=u.searchParams.get("error");
   if(!code&&!err)return;
   history.replaceState(null,"",REDIR);
-  if(err)throw new Error(u.searchParams.get("error_description")||err);
   const p=ls.get("pkce",null);ls.del("pkce");
+  if(err){if(p&&p.silent)throw Object.assign(new Error("サインインが切れました。下の「サインイン」を押してください"),{silentFail:true});throw new Error(u.searchParams.get("error_description")||err)}
   if(!p||p.stt!==u.searchParams.get("state"))throw new Error("サインインの途中で情報が合いませんでした。もう一度押してください");
   await tokenReq({grant_type:"authorization_code",code,redirect_uri:REDIR,code_verifier:p.v});
 }
@@ -660,7 +663,7 @@ $("#nvMain").onclick=()=>view("m");$("#nvHelp").onclick=()=>view("h");$("#nvSet"
 $("#hpE").onclick=()=>{show("#hpEasy",true);show("#hpDetail",false);$("#hpE").classList.add("on");$("#hpD").classList.remove("on")};
 $("#hpD").onclick=()=>{show("#hpEasy",false);show("#hpDetail",true);$("#hpD").classList.add("on");$("#hpE").classList.remove("on")};
 $("#loginBtn").onclick=()=>{if(CLIENT_ID.startsWith("__")){msg("#loginMsg","まだマイクロソフトの登録ができていません","ng");return}login()};
-$("#logout").onclick=()=>{tok=null;ls.del("tok");view("m")};
+$("#logout").onclick=()=>{tok=null;ls.del("tok");ls.del("hint");view("m")};
 $("#useShare").onclick=useShare;
 $("#useDef").onclick=async()=>{dest={...DEF};ls.del("dest");resetPick();renderDest();msg("#mSet","事務所の場所に戻しました","ok");try{await loadCos()}catch(e){msg("#mSet","読み込めませんでした（"+e.message+"）","ng")}};
 $("#q").addEventListener("input",()=>{rg=0;renderList()});
@@ -716,10 +719,12 @@ window.addEventListener("beforeunload",e=>{if(busy||items.length){e.preventDefau
 
 /* ===== はじめ ===== */
 (async()=>{
-  try{await handleRedirect()}catch(e){msg("#loginMsg",e.message,"ng")}
+  let silentNG=false;
+  try{await handleRedirect()}catch(e){silentNG=!!e.silentFail;msg("#loginMsg",e.message,"ng")}
+  const autoLogin=()=>{let t=0;try{t=+sessionStorage.getItem("silentTry")||0}catch(e){}if(silentNG||!ls.get("hint","")||Date.now()-t<60000)return false;try{sessionStorage.setItem("silentTry",String(Date.now()))}catch(e){}msg("#loginMsg","サインインし直しています…");login(true);return true};
   {const af=ls.get("after",null);if(af){ls.del("after");if(tok&&af.u&&Date.now()-af.t<900000&&af.u.indexOf(location.origin)===0){location.replace(af.u);return}}}
-  renderDest();view("m");if(!tok)return;
-  try{const me=await g("/me?$select=displayName,userPrincipalName");$("#who").textContent="サインイン中："+(me.userPrincipalName||me.displayName||"")}catch(e){if(e.login){view("m");return}}
+  renderDest();view("m");if(!tok){autoLogin();return}
+  try{const me=await g("/me?$select=displayName,userPrincipalName");$("#who").textContent="サインイン中："+(me.userPrincipalName||me.displayName||"");if(me.userPrincipalName)ls.set("hint",me.userPrincipalName)}catch(e){if(e.login){view("m");autoLogin();return}}
   cos=ls.get("cos:"+dest.id,[]);renderList();
   try{await loadCos()}catch(e){if(e.login){view("m");return}msg("#m1",dest.id==="def"?"自分のOneDriveに ＿弥生仕訳フォルダ が見つかりませんでした。事務所以外の人は「設定」で共有フォルダーのリンクを貼り付けてください":"読み込めませんでした（"+e.message+"）","ng")}
 })();
