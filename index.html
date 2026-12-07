@@ -135,7 +135,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
   <section class="card dis" id="s2">
     <h2><span class="no">2</span>撮る・入れる</h2>
     <p class="lock">先に「1」で会社を選ぶと押せるようになります</p>
-    <button type="button" class="btn red" id="camPhoto">写真を続けて撮る<small>音なし。何枚でも。間違えた写真は×で消せます</small></button>
+    <button type="button" class="btn red" id="camPhoto">写真を続けて撮る<small>音なし。何枚でも。「終わり」を押すと、そのまま未処理へ送ります</small></button>
     <label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:2px 2px 10px"><input type="checkbox" id="scanOn" style="width:22px;height:22px"> 写真をスキャンのように白く仕上げて軽くする（使うときだけチェック）</label>
     <button type="button" class="btn red" id="odShot">動画を撮る<small>撮り終わると、そのまま選んだ会社の「未処理」へ送ります</small></button>
     <input type="file" id="odIn" accept="video/*" capture="environment" hidden>
@@ -558,7 +558,8 @@ function closeCam(){
 }
 function camDone(){
   if(rec&&rec.state==="recording")return;
-  items.push(...camShots);camShots=[];closeCam();renderTray();$("#s3").scrollIntoView({behavior:"smooth",block:"start"});
+  const n=camShots.length;items.push(...camShots);camShots=[];closeCam();renderTray();$("#s3").scrollIntoView({behavior:"smooth",block:"start"});
+  if(n&&sel&&!busy)save(false);
 }
 async function toggleLight(){try{light=!light;await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:light}]});$("#camLight").textContent=light?"ライト消す":"ライト"}catch(e){}}
 
