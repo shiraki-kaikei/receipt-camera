@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>年調の写真・動画を送る</title>
+<title>年調アプリ 携帯で撮る</title>
 <style>
 :root{color-scheme:light;--bg:#f4f3ef;--paper:#fff;--ink:#1a1a1a;--sub:#5c5c5c;--line:#dcdad3;--red:#d32f2f;--redbg:#fdecea;--blue:#1d5fb8;--green:#1f8a4c}
 *{box-sizing:border-box;min-width:0}
@@ -88,12 +88,30 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
 .list{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin:0 0 10px}
 .list button{display:block;width:100%;text-align:left;min-height:48px;padding:8px 12px;border:0;border-bottom:1px solid var(--line);background:#fff;font:inherit;font-size:16px}
 .list button b{color:var(--red);margin-right:8px}
+/* 年調アプリと同じ見た目 */
+:root{--bg:#f6f7f9;--line:#d8dde3;--ink:#1f2328;--sub:#5b6470;--acc:#1f5fa8;--acc2:#e8f0fa}
+body{font-family:"Yu Gothic UI","Meiryo",system-ui,"Hiragino Sans",sans-serif;font-size:15px}
+header.hd{background:#fff;border-bottom:1px solid var(--line);padding:12px 16px}
+header.hd h1{margin:0;font-size:20px;font-weight:700}
+header.hd .made{color:var(--sub);font-size:13px}
+.card{border-radius:10px;padding:14px 16px}
+.card h2{font-size:17px}
+.no{width:28px;height:28px;background:var(--acc);font-size:15px}
+.kind button{border:1px solid var(--acc);color:var(--acc);border-radius:7px;min-height:56px}
+.kind button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.list button b{color:var(--acc)}
+.sel{border:2px solid var(--acc);background:var(--acc2);border-radius:8px}.sel .cd{color:var(--acc)}
+.upgrp{padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.upgrp>b{display:block;margin-bottom:8px}
+.btn{border-radius:7px;min-height:54px;font-size:17px}
+.btn.sub{border:1px solid var(--acc);color:var(--acc);background:#fff;font-weight:700}
+.bar i{background:var(--acc)}
+.note{color:var(--sub);font-size:13px;margin:6px 0 0}
 </style>
 </head>
 <body>
+<header class="hd"><h1>年調アプリ（令和8年分）　携帯で撮る</h1><div class="made" id="who"></div></header>
 <main>
-<h1>年調の写真・動画を送る</h1>
-<p class="small" id="who"></p>
 
 <section class="card" id="s0">
   <h2><span class="no">1</span>サインイン</h2>
@@ -102,19 +120,19 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
 </section>
 
 <section class="card dis" id="s1">
-  <h2><span class="no">2</span>年調アプリを選ぶ</h2>
+  <h2><span class="no">2</span>ネパールか日本かをえらぶ</h2>
   <div class="lock">先に1でサインインしてください</div>
   <div class="kind">
-    <button type="button" data-k="np">ネパール年調</button>
-    <button type="button" data-k="jp">日本 年調</button>
+    <button type="button" data-k="np">ネパール</button>
+    <button type="button" data-k="jp">日本</button>
   </div>
 </section>
 
 <section class="card dis" id="s2">
-  <h2><span class="no">3</span>会社を選ぶ</h2>
-  <div class="lock">先に2で年調アプリを選んでください</div>
+  <h2><span class="no">3</span>会社をえらぶ</h2>
+  <div class="lock">先に2でネパールか日本かをえらんでください</div>
   <div id="pickBox">
-    <input type="text" id="q" placeholder="番号か名前で探す" autocomplete="off">
+    <input type="text" id="q" placeholder="番号・会社名でさがす" autocomplete="off">
     <div class="list" id="list"></div>
   </div>
   <div class="sel hide" id="selBox"><span class="cd" id="selCd"></span><span class="nm" id="selNm"></span><button type="button" id="selChg">選び直す</button></div>
@@ -122,27 +140,24 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
 </section>
 
 <section class="card dis" id="s3">
-  <h2><span class="no">4</span>撮る・選ぶ</h2>
-  <div class="lock">先に3で会社を選んでください</div>
+  <h2><span class="no">4</span>会社の書類をまとめて入れる（だれの分か分からなくてよい）</h2>
+  <div class="lock">先に3で会社をえらんでください</div>
+  <div class="upgrp"><b>控除証明書・申告書・前職の源泉徴収票など（何枚でも続けて）</b>
   <div id="whoBox" class="hide">
     <p class="lbl">だれの分か（分かれば。空でもかまいません）</p>
     <input type="text" id="whoIn" placeholder="例：本人の名前" autocomplete="off">
   </div>
-  <button type="button" class="btn red" id="camPhoto">写真を続けて撮る<small>このアプリの中で撮ります。撮り終わったら「終わり」</small></button>
-  <button type="button" class="btn red" id="vidBtn">動画を撮る<small>携帯のカメラで撮ります。撮り終わると、そのまま送ります</small></button>
+  <button type="button" class="btn red" id="camPhoto">カメラで撮る<small>何枚でも続けて撮れます。「終わり」を押すと、そのまま送ります</small></button>
+  <button type="button" class="btn red" id="vidBtn">動画で撮る<small>撮り終わると、そのまま送ります</small></button>
   <input type="file" id="vidIn" accept="video/*" capture="environment" class="hide">
-  <label class="drop" id="drop"><b>写真・動画・PDFを選んで入れる</b><small>撮ってある写真や動画を選びます（いくつでも）</small><input type="file" id="pickF" multiple accept="image/*,video/*,application/pdf"></label>
+  <label class="btn sub" id="drop">保存した写真・動画・PDFからえらぶ<small>えらぶと、そのまま送ります（いくつでも）</small><input type="file" id="pickF" multiple accept="image/*,video/*,application/pdf" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+  </div>
+  <div class="bar"><i id="barI"></i></div>
+  <div class="msg" id="m4"></div>
   <div class="tray" id="tray"></div>
   <div class="msg" id="m3"></div>
-</section>
-
-<section class="card dis" id="s4">
-  <h2><span class="no">5</span>OneDriveへ送る</h2>
-  <div class="lock">先に4で撮るか選んでください</div>
-  <p class="small" id="destTxt"></p>
-  <div class="bar"><i id="barI"></i></div>
-  <button type="button" class="btn red" id="send">送る</button>
-  <div class="msg" id="m4"></div>
+  <button type="button" class="btn red hide" id="send">もう一度送る</button>
+  <p class="note" id="destTxt"></p>
 </section>
 
 <button type="button" class="btn sm lt hide" id="logout">サインアウト</button>
@@ -277,10 +292,9 @@ function step(){
   $("#s1").classList.toggle("dis",!tok);
   $("#s2").classList.toggle("dis",!tok||!kind);
   $("#s3").classList.toggle("dis",!sel);
-  $("#s4").classList.toggle("dis",!sel||!items.length);
   document.querySelectorAll(".kind button").forEach(b=>b.classList.toggle("on",b.dataset.k===kind));
   show("#whoBox",kind==="np");
-  $("#destTxt").textContent=!kind?"":kind==="np"?"送り先：OneDrive「年調データR8」の「受け取った写真」（ネパール年調アプリで使います）":"送り先：OneDriveの日本年調アプリの「受付」（アプリの「受付フォルダーに入れたものを読む」で読めます）";
+  $("#destTxt").textContent=!kind?"":kind==="np"?"送った分は、ネパール年調アプリの「受け取った写真」に入ります":"送った分は、日本 年調アプリの「受付」に入ります（アプリの「年調更新」で読み込みます）";
 }
 const splitCo=n=>{const m=String(n).match(/^(\d{3,8})\s*[_＿\s]?\s*(.*)$/);return m?{code:m[1],name:m[2]||m[1]}:{code:"",name:n}};
 async function childrenByPath(path){
@@ -315,7 +329,7 @@ function pickCo(c){
 }
 function renderTray(){
   $("#tray").innerHTML=items.map((it,i)=>`<div class="th">${it.url?`<img src="${it.url}" alt="">`:`<div>${it.kind==="video"?"動画":"PDF"}<br>${mb(it.blob.size)}</div>`}<span>${i+1}</span><button type="button" data-x="${i}" aria-label="消す">×</button></div>`).join("");
-  msg("#m3",items.length?`${items.length}件 入っています。下の「5」の「送る」を押してください。`:"");
+  msg("#m3","");show("#send",items.length>0&&!busy);
   step();
 }
 async function addFiles(fl){
@@ -351,7 +365,7 @@ function fileName(it,n,stamp){
   return safe(`${sel.code}${sel.name}`)+`_${k}_${stamp}${no}${ext}`;
 }
 async function send(){
-  if(busy||!sel||!items.length)return;busy=true;$("#send").disabled=true;
+  if(busy||!sel||!items.length)return;busy=true;show("#send",false);
   const todo=items.slice(),stamp=stampNow(),total=todo.reduce((a,b)=>a+b.blob.size,0)||1;let done=0,ok=0,cnt={};
   try{
     const d=await destFolder();
@@ -365,9 +379,9 @@ async function send(){
     $("#barI").style.width="100%";
     msg("#m4",`送りました（${ok}件）。「${sel.name}」の分として、${kind==="np"?"受け取った写真":"受付"}に入っています。`,"ok");
   }catch(e){
-    msg("#m4",(e.login?"サインインが切れました。上の1でサインインしてください":"送れませんでした（"+e.message+"）")+(ok?`。${ok}件は送れています。残りはもう一度「送る」`:""),"ng");
+    msg("#m4",(e.login?"サインインが切れました。上の1でサインインしてください":"送れませんでした（"+e.message+"）")+(ok?`。${ok}件は送れています`:"")+"。下の「もう一度送る」を押してください","ng");
     if(e.login){tok=null;ls.del("tok");$("#s0").classList.remove("hide");step()}
-  }finally{busy=false;$("#send").disabled=false}
+  }finally{busy=false;show("#send",items.length>0)}
 }
 let stream=null,camMode="photo",rec=null,recChunks=[],recT0=0,recTimer=null,light=false,camShots=[];
 const recMime=()=>{for(const m of["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm"])if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;return""};
@@ -420,7 +434,8 @@ function closeCam(){
 }
 function camDone(){
   if(rec&&rec.state==="recording")return;
-  items.push(...camShots);camShots=[];closeCam();renderTray();$("#s3").scrollIntoView({behavior:"smooth",block:"start"});
+  const n=camShots.length;items.push(...camShots);camShots=[];closeCam();renderTray();$("#s3").scrollIntoView({behavior:"smooth",block:"start"});
+  if(n)send();
 }
 async function toggleLight(){try{light=!light;await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:light}]});$("#camLight").textContent=light?"ライト消す":"ライト"}catch(e){}}
 async function bmp(f){try{return await createImageBitmap(f)}catch(e){return await new Promise((ok,ng)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ng(new Error("画像を開けません"));i.src=URL.createObjectURL(f)})}}
@@ -459,9 +474,8 @@ $("#selChg").onclick=()=>{if(!busy)pickCo(null)};
 $("#camPhoto").onclick=()=>openCam("photo");
 $("#vidBtn").onclick=()=>{if(sel)$("#vidIn").click()};
 $("#vidIn").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f||!sel)return;
-  await addFiles([f]);if(busy){msg("#m3","前の分を送っています。終わったら「送る」を押してください");return}
-  $("#s4").scrollIntoView({behavior:"smooth",block:"start"});await send()};
-$("#pickF").onchange=e=>{addFiles(e.target.files);e.target.value=""};
+  await addFiles([f]);if(!busy)await send()};
+$("#pickF").onchange=async e=>{const fl=Array.from(e.target.files||[]);e.target.value="";if(!sel||!fl.length)return;await addFiles(fl);if(!busy)await send()};
 $("#tray").onclick=e=>{const x=e.target.closest("button[data-x]");if(x){items.splice(+x.dataset.x,1);renderTray()}};
 $("#send").onclick=send;
 $("#shut").onclick=shutter;$("#camDone").onclick=camDone;$("#camLight").onclick=toggleLight;
@@ -473,8 +487,10 @@ window.addEventListener("beforeunload",e=>{if(busy||items.length){e.preventDefau
   $("#s0").classList.add("hide");show("#logout",true);
   try{const me=await g("/me?$select=displayName,userPrincipalName");$("#who").textContent="サインイン中："+(me.userPrincipalName||me.displayName||"")}
   catch(e){if(e.login){$("#s0").classList.remove("hide");tok=null;step();return}}
-  const k=ls.get("nenKind",null);
-  if(k){kind=k;step();try{await loadCos()}catch(e){msg("#m2","読めませんでした（"+e.message+"）","ng")}}
+  const P=new URLSearchParams(location.search),pk=P.get("k"),pc=P.get("c");
+  const k=(pk==="np"||pk==="jp")?pk:ls.get("nenKind",null);
+  if(k){kind=k;if(pk)ls.set("nenKind",k);step();try{await loadCos()}catch(e){msg("#m2","読めませんでした（"+e.message+"）","ng")}
+    if(pc){const n=String(pc).replace(/^0+/,"");const c=cos.find(x=>String(x.code).replace(/^0+/,"")===n);if(c){pickCo(c);$("#s3").scrollIntoView({block:"start"})}}}
 })();
 }
 </script>
