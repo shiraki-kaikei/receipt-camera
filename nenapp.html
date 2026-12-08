@@ -150,6 +150,7 @@ function makeDB(base){
   const cache={};
   const C=c=>cache[c]||(cache[c]={});
   async function put(coll,id,obj){
+    if(coll==="companies"){try{const old=(C(coll)[id]&&C(coll)[id].data)||await get(coll,id);HK.onSet(id,old,obj)}catch(e){}}
     const pid=await ensure(base+"/"+coll);
     const r=await g(`/me/drive/items/${pid}:/${enc(fn(id))}.json:/content`,{method:"PUT",body:JSON.stringify(obj),headers:{"Content-Type":"application/json"}});
     C(coll)[id]={eTag:r.eTag,data:obj};
@@ -221,6 +222,7 @@ const MCP={
         let r;
         if(a.conflictBehavior==="replace")r=await g(`/drives/${a.driveId}/items/${a.parentItemId}:/${enc(a.filename)}:/content?@microsoft.graph.conflictBehavior=replace`,{method:"PUT",body:blob,headers:{"Content-Type":blob.type||"application/octet-stream"}});
         else r=await upload(a.driveId,a.parentItemId,a.filename,blob);
+        HK.onUpload(a.filename,r);
         return txt({id:r.id,itemId:r.id,webUrl:r.webUrl,name:r.name});
       }
       if(tool==="sharepoint_create_folder"){
@@ -236,6 +238,59 @@ const MCP={
     }catch(e){throw e.code?e:err(e)}
   }
 };
+/* ===== 変更と写真の記録（最後にClaudeでまとめて処理してもらう） ===== */
+const HK=(()=>{
+  const L={nyusha:"入社日",taishoku:"退職日",name:"氏名",kana:"フリガナ",birth:"生年月日",addr:"住所",zip:"郵便番号",sex:"性別",zaiseki:"在籍",zeigaku:"税額表",nenchoKubun:"年調区分",zaishokuKubun:"在職区分",family:"家族",emps:"従業員",newEmps:"新しい人",kojo:"保険料控除",zen:"前職",memo:"メモ",card:"在留カード番号",kigen:"在留期限",shikaku:"在留資格",nat:"国籍",pay:"給与",bonus:"賞与",shikyu:"支給",shaho:"社会保険",zoku:"続柄",dokyo:"同居",kyoju:"居住",shotoku:"所得",amount:"金額",company:"保険会社",off:"使わない",kubun:"区分",sokin:"送金",sokingaku:"送金額",shinzoku:"親族関係書類"};
+  const SKIP=/^(upd|updated|updatedAt|at|ts|time|icsReq|icsAt|seen|photos?|_.*)$/;
+  const isO=x=>x&&typeof x==="object"&&!Array.isArray(x);
+  const idOf=o=>isO(o)?(o.key||o.name||o.id||null):null;
+  const sh=v=>v==null||v===""?"（空）":typeof v==="object"?JSON.stringify(v).slice(0,60):String(v).slice(0,60);
+  function diff(a,b,path,out){
+    if(out.length>300||JSON.stringify(a)===JSON.stringify(b))return;
+    const lb=()=>path.join(" › ")||"全体";
+    if(a==null&&(isO(b)||Array.isArray(b))){out.push({label:lb(),from:"",to:"追加"});return}
+    if(b==null&&(isO(a)||Array.isArray(a))){out.push({label:lb(),from:"",to:"削除"});return}
+    if(isO(a)&&isO(b)){for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if(SKIP.test(k)||(!path.length&&/^(name|code|company|yobina)$/.test(k)))continue;diff(a[k],b[k],path.concat(L[k]||k),out)}return}
+    if(Array.isArray(a)&&Array.isArray(b)&&a.concat(b).length&&a.concat(b).every(x=>idOf(x))){
+      const ma=new Map(a.map(x=>[idOf(x),x])),mb=new Map(b.map(x=>[idOf(x),x]));
+      for(const [k,x] of mb){if(!ma.has(k))out.push({label:path.concat(k).join(" › "),from:"",to:"追加"});else diff(ma.get(k),x,path.concat(k),out)}
+      for(const [k] of ma)if(!mb.has(k))out.push({label:path.concat(k).join(" › "),from:"",to:"削除"});
+      return}
+    out.push({label:lb(),from:sh(a),to:sh(b)});
+  }
+  const dir=()=>A.data+"/_henkou";
+  const fileP=code=>`${dir()}/${fn(code)}.json`;
+  async function read(code){try{const r=await g(P(fileP(code))+":/content",{},true);return await r.json()}catch(e){if(e.status===404)return null;throw e}}
+  async function write(code,o){const pid=await ensure(dir());await g(`/me/drive/items/${pid}:/${enc(fn(code))}.json:/content`,{method:"PUT",body:JSON.stringify(o,null,1),headers:{"Content-Type":"application/json"}})}
+  const pend={};let timer=null,busy=null;
+  function add(code,name,items){if(!items.length)return;const p=pend[code]||(pend[code]={name:"",items:[]});p.items.push(...items);if(name)p.name=name;clearTimeout(timer);timer=setTimeout(flush,3000)}
+  async function flush(){
+    if(busy)return busy;
+    busy=(async()=>{for(const code of Object.keys(pend)){const p=pend[code];delete pend[code];
+      try{const o=await read(code)||{code,name:"",items:[]};if(p.name)o.name=p.name;o.items=o.items||[];
+        for(const it of p.items){
+          if(it.t==="change"){const ex=o.items.find(x=>x.t==="change"&&!x.done&&!x.req&&x.label===it.label);
+            if(ex){ex.to=it.to;ex.at=it.at;if(ex.from===ex.to)o.items.splice(o.items.indexOf(ex),1);continue}}
+          o.items.push(it)}
+        await write(code,o)}
+      catch(e){const q=pend[code]||(pend[code]={name:p.name,items:[]});q.items.unshift(...p.items);clearTimeout(timer);timer=setTimeout(flush,15000)}}})().finally(()=>{busy=null});
+    return busy;
+  }
+  window.addEventListener("pagehide",()=>{if(Object.keys(pend).length)flush()});
+  const at=()=>new Date().toISOString();
+  window.__henkou={
+    app:A.title,data:A.data,file:fileP,
+    async list(code){clearTimeout(timer);await flush();if(busy)await busy;const o=await read(code);return o?(o.items||[]).filter(x=>!x.done):[]},
+    async request(code,name){await flush();const o=await read(code)||{code,name,items:[]};const now=at();(o.items||[]).forEach(x=>{if(!x.done&&!x.req)x.req=now});if(name)o.name=name;await write(code,o);return o}
+  };
+  return{
+    onSet(code,old,nu){const name=(nu&&(nu.name||nu.company))||"";
+      if(!old){add(code,name,[{t:"change",at:at(),label:"この会社のデータを初めて保存",from:"",to:""}]);return}
+      const out=[];diff(old,nu,[],out);add(code,name,out.map(x=>({t:"change",at:at(),...x})))},
+    onUpload(filename,r){const m=String(filename||"").match(/^(\d+)_/);if(!m||/_分割_|\.part\d+|_part\d+/i.test(filename))return;
+      add(m[1],"",[{t:"photo",at:at(),name:r.name||filename,url:r.webUrl||"",id:r.id||""}])}
+  };
+})();
 window.__claude={async use(k){if(k==="db")return makeDB(A.data);if(k==="mcp")return MCP;throw Object.assign(new Error("ブラウザ版では使えません"),{code:"not_granted"})}};
 
 /* ===== はじめ ===== */
