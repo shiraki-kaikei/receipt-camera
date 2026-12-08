@@ -127,6 +127,7 @@ async function upload(drive,pid,name,blob,prog){
 /* ===== どのアプリか ===== */
 const APPS={
   jp:{title:"日本 年調アプリ（ブラウザ版）",app:"申告関係/年末調整/R08/_日本年調アプリ/ブラウザ版/app.html",data:"申告関係/年末調整/R08/_日本年調アプリ/ブラウザ版/データ"},
+  kk:{title:"確定申告 作成（ブラウザ版）",app:"申告関係/_アプリ/確定申告作成/app.html",data:"申告関係/_アプリ/確定申告作成/データ"},
   np:{title:"ネパール年調アプリ（ブラウザ版）",app:"＿在留カード関係/年調データR8/ブラウザ版/app.html",data:"＿在留カード関係/年調データR8/ブラウザ版/データ"}
 };
 const A=APPS[new URLSearchParams(location.search).get("a")]||APPS.jp;
@@ -219,7 +220,7 @@ const MCP={
       }
       if(tool==="sharepoint_upload_file"){
         a={...a,parentItemId:await DEST.to(a.driveId,a.parentItemId,a.filename)};
-        const blob=await toBlob(a.contentBase64,(a.contentBase64&&a.contentBase64.$file&&a.contentBase64.$file.type));
+        const blob=(a.contentBase64==null&&typeof a.content==="string")?new Blob([a.content],{type:"text/plain;charset=utf-8"}):await toBlob(a.contentBase64,(a.contentBase64&&a.contentBase64.$file&&a.contentBase64.$file.type));
         let r;
         if(a.conflictBehavior==="replace")r=await g(`/drives/${a.driveId}/items/${a.parentItemId}:/${enc(a.filename)}:/content?@microsoft.graph.conflictBehavior=replace`,{method:"PUT",body:blob,headers:{"Content-Type":blob.type||"application/octet-stream"}});
         else r=await upload(a.driveId,a.parentItemId,a.filename,blob);
@@ -313,7 +314,7 @@ const HK=(()=>{
     onSet(code,old,nu){const name=(nu&&(nu.name||nu.company))||"";
       if(!old){add(code,name,[{t:"change",at:at(),label:"この会社のデータを初めて保存",from:"",to:""}]);return}
       const out=[];diff(old,nu,[],out);add(code,name,out.map(x=>({t:"change",at:at(),...x})))},
-    onUpload(filename,r){const m=String(filename||"").match(/^(\d+)_/);if(!m||/_分割_|\.part\d+|_part\d+/i.test(filename))return;
+    onUpload(filename,r){if(A!==APPS.jp&&A!==APPS.np)return;const m=String(filename||"").match(/^(\d+)_/);if(!m||/_分割_|\.part\d+|_part\d+/i.test(filename))return;
       add(m[1],"",[{t:"photo",at:at(),name:r.name||filename,url:r.webUrl||"",id:r.id||""}])}
   };
 })();
