@@ -218,6 +218,7 @@ const MCP={
         return txt(decode(buf));
       }
       if(tool==="sharepoint_upload_file"){
+        a={...a,parentItemId:await DEST.to(a.driveId,a.parentItemId,a.filename)};
         const blob=await toBlob(a.contentBase64,(a.contentBase64&&a.contentBase64.$file&&a.contentBase64.$file.type));
         let r;
         if(a.conflictBehavior==="replace")r=await g(`/drives/${a.driveId}/items/${a.parentItemId}:/${enc(a.filename)}:/content?@microsoft.graph.conflictBehavior=replace`,{method:"PUT",body:blob,headers:{"Content-Type":blob.type||"application/octet-stream"}});
@@ -226,6 +227,7 @@ const MCP={
         return txt({id:r.id,itemId:r.id,webUrl:r.webUrl,name:r.name});
       }
       if(tool==="sharepoint_create_folder"){
+        a={...a,parentItemId:await DEST.to(a.driveId,a.parentItemId,String(a.name||"").replace(/^_分割_/,""))};
         const r=await g(`/drives/${a.driveId}/items/${a.parentItemId}/children`,{method:"POST",json:{name:a.name,folder:{},"@microsoft.graph.conflictBehavior":a.conflictBehavior||"rename"}});
         return txt({id:r.id,itemId:r.id,webUrl:r.webUrl,name:r.name});
       }
@@ -238,6 +240,30 @@ const MCP={
     }catch(e){throw e.code?e:err(e)}
   }
 };
+/* ===== ネパール：写真・動画は、その会社の年末調整R08フォルダーの「書類」に入れる ===== */
+const DEST=(()=>{
+  const FROM=new Set(["01PLCDCMZYCT5QCEDHBNBL5UVXVN5F3YLH","01PLCDCM32OXCGOOJ2UZG3JQ3VFQMAK5IF"]);
+  const ROOTS=["申告関係/年末調整/R08/0001ネパール法人","申告関係/年末調整/R08/0000ネパール個人事業者"];
+  let list=null;const got={};
+  async function folders(){
+    if(list)return list;const L=[];
+    for(const r of ROOTS){try{let u=P(r)+":/children?$select=id,name,folder&$top=999";while(u){const j=await g(u);(j.value||[]).forEach(x=>{if(x.folder)L.push(x)});u=j["@odata.nextLink"]||null}}catch(e){}}
+    return list=L;
+  }
+  async function to(drive,pid,name){
+    if(A!==APPS.np||!FROM.has(pid))return pid;
+    const m=String(name||"").match(/^(\d+)_/);if(!m)return pid;
+    const code=String(+m[1]);
+    if(got[code])return got[code];
+    try{
+      const f=(await folders()).find(x=>{const k=String(x.name).replace(/\s/g,"").match(/^(\d+)/);return k&&String(+k[1])===code});
+      if(!f)return pid;
+      const s=await mkdir(drive,f.id,"書類");
+      return got[code]=s.id;
+    }catch(e){return pid}
+  }
+  return{to};
+})();
 /* ===== 変更と写真の記録（最後にClaudeでまとめて処理してもらう） ===== */
 const HK=(()=>{
   const L={nyusha:"入社日",taishoku:"退職日",name:"氏名",kana:"フリガナ",birth:"生年月日",addr:"住所",zip:"郵便番号",sex:"性別",zaiseki:"在籍",zeigaku:"税額表",nenchoKubun:"年調区分",zaishokuKubun:"在職区分",family:"家族",emps:"従業員",newEmps:"新しい人",kojo:"保険料控除",zen:"前職",memo:"メモ",card:"在留カード番号",kigen:"在留期限",shikaku:"在留資格",nat:"国籍",pay:"給与",bonus:"賞与",shikyu:"支給",shaho:"社会保険",zoku:"続柄",dokyo:"同居",kyoju:"居住",shotoku:"所得",amount:"金額",company:"保険会社",off:"使わない",kubun:"区分",sokin:"送金",sokingaku:"送金額",shinzoku:"親族関係書類"};
