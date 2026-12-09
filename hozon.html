@@ -130,6 +130,20 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
   <div class="msg" id="m3"></div>
 </section>
 
+<section class="card dis" id="s3">
+  <h2><span class="no">4</span>Claudeに頼む（あれば）</h2>
+  <div class="lock">先に2で保存する場所を選んでください</div>
+  <p class="lbl">今回保存したもの</p>
+  <div class="msg" id="hzList">まだありません（保存すると、ここに出ます）</div>
+  <p class="lbl">頼みたいこと（書くか、下の「話して入れる」で入れる）</p>
+  <textarea id="hzTxt" rows="4" placeholder="例：これを読んで、廃業届を作って／この通帳で仕訳して" style="width:100%;font:16px/1.6 inherit;border-radius:10px;padding:10px;box-sizing:border-box"></textarea>
+  <div style="height:8px"></div>
+  <button type="button" class="btn" id="hzMic">話して入れる</button>
+  <div style="height:8px"></div>
+  <a class="btn red" id="hzGo" href="#" target="_blank" rel="noopener" style="text-decoration:none;display:block;text-align:center">Claudeに頼む<small>新しいチャットが開きます。そのまま送ってください</small></a>
+  <div class="msg" id="m4"></div>
+</section>
+
 <button type="button" class="btn sm lt hide" id="logout">サインアウト</button>
 </main>
 
@@ -255,7 +269,7 @@ let path=[],sel=null,busy=false,camShots2=null;
 const items=[];
 function step(){
   $("#s1").classList.toggle("dis",!tok);
-  $("#s2").classList.toggle("dis",!sel);
+  $("#s2").classList.toggle("dis",!sel);$("#s3").classList.toggle("dis",!sel);if(window.HZ)HZ.draw(sel);
   show("#pickBox",!sel);show("#selBox",!!sel);
   if(sel)$("#selNm").textContent="保存先："+sel.label;
   const cur=path[path.length-1];$("#hereName").textContent=cur?(cur.label||"OneDriveのいちばん上"):"";
@@ -313,7 +327,7 @@ async function send(list){
     for(const j of jobs){
       msg("#m3",`保存しています（${ok+1}/${jobs.length}）：${j.name}（${mb(j.blob.size)}）`);
       await upload(sel.drive,sel.id,j.name,j.blob,p=>{$("#barI").style.width=Math.round((done+j.blob.size*p)/total*100)+"%"});
-      done+=j.blob.size;ok++;names.push(j.name);
+      done+=j.blob.size;ok++;names.push(j.name);if(window.HZ)HZ.add(sel,j.name);
     }
     $("#barI").style.width="100%";
     msg("#m3",`保存しました（「${sel.label}」）：${names.join("、")}`,"ok");
@@ -441,6 +455,39 @@ window.addEventListener("beforeunload",e=>{if(busy){e.preventDefault();e.returnV
   catch(e){msg("#m2","OneDriveを読めませんでした（"+e.message+"）","ng")}
 })();
 }
+</script>
+<script>
+/* 4 Claudeに頼む：保存した場所とファイル名と頼みたいことを、新しいチャットに入れて開く */
+window.HZ=(()=>{
+  const $=s=>document.querySelector(s);let cur=null;const saved=[];
+  function prompt(){
+    const lb=cur?cur.label:'';const t=($('#hzTxt').value||'').trim();
+    let s=`OneDriveの「${lb}」に書類を保存しました。\n`;
+    if(saved.length)s+=`今回保存したもの：\n${saved.map(x=>'・'+x).join('\n')}\n`;
+    s+=`\n頼みたいこと：\n${t||'保存した書類を読んで、何の書類か・大事なところを日本語で短く教えて、次にすることを提案してください。'}\n`;
+    s+='\nこのフォルダーの書類を読んで、頼んだことをしてください。分からないところだけ、日本語で聞いてください。';
+    return s;
+  }
+  function upd(){const a=$('#hzGo');if(!cur){a.href='#';return}a.href='https://claude.ai/new?q='+encodeURIComponent(prompt())}
+  function draw(sel){cur=sel||null;const l=$('#hzList');l.textContent=saved.length?saved.join('、'):'まだありません（保存すると、ここに出ます）';upd()}
+  function add(sel,name){cur=sel;saved.push(name);draw(sel)}
+  document.addEventListener('DOMContentLoaded',()=>{});
+  setTimeout(()=>{
+    $('#hzTxt').addEventListener('input',upd);
+    $('#hzGo').addEventListener('click',e=>{if(!cur){e.preventDefault();return}upd();try{navigator.clipboard&&navigator.clipboard.writeText(prompt())}catch(x){}$('#m4').textContent='新しいチャットが開きます。そのまま送ってください（同じ文がコピーもされています）。'});
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null;
+    $('#hzMic').addEventListener('click',()=>{
+      if(sr){try{sr.stop()}catch(x){}return}
+      if(!SR){$('#m4').textContent='この画面では話して入れられません。キーボードのマイクを押して話してください。';return}
+      sr=new SR();sr.lang='ja-JP';sr.continuous=true;sr.interimResults=true;let base=$('#hzTxt').value;if(base&&!/\n$/.test(base))base+='\n';
+      sr.onresult=e=>{let f='',m='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)f+=r[0].transcript;else m+=r[0].transcript}if(f)base+=f;$('#hzTxt').value=base+m;upd()};
+      sr.onend=()=>{sr=null;$('#hzMic').textContent='話して入れる'};sr.onerror=()=>{};
+      try{sr.start();$('#hzMic').textContent='止める（話し終わったら押す）'}catch(x){sr=null}
+    });
+    upd();
+  },0);
+  return{add,draw};
+})();
 </script>
 </body>
 </html>
