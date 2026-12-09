@@ -148,7 +148,7 @@ header.hd .made{color:var(--sub);font-size:13px}
     <input type="text" id="whoIn" placeholder="例：本人の名前" autocomplete="off">
   </div>
   <button type="button" class="btn red" id="camPhoto">カメラで撮る<small>何枚でも続けて撮れます。「終わり」を押すと、そのまま送ります</small></button>
-  <button type="button" class="btn red" id="vidBtn">動画で撮る<small>撮り終わると、そのまま送ります</small></button>
+  <button type="button" class="btn red" id="vidBtn">動画で撮る<small>アプリの中で高画質で撮ります。「止める」を押すと、そのまま送ります</small></button>
   <input type="file" id="vidIn" accept="video/*" capture="environment" class="hide">
   <label class="btn sub" id="drop">保存した写真・動画・PDFからえらぶ<small>えらぶと、そのまま送ります（いくつでも）</small><input type="file" id="pickF" multiple accept="image/*,video/*,application/pdf" style="position:absolute;width:1px;height:1px;opacity:0"></label>
   </div>
@@ -423,7 +423,7 @@ async function shutter(){
   recChunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data)};
   rec.onstop=()=>{clearInterval(recTimer);const type=(rec.mimeType||mt||"video/mp4").split(";")[0],blob=new Blob(recChunks,{type});
     if(blob.size){const it={kind:"video",blob,name:"動画",ext:/webm/.test(type)?".webm":".mp4"};camShots.push(it);stripAdd(it)}
-    $("#shut").textContent="録画";$("#shut").classList.remove("rec");$("#camDone").disabled=false;camTop()};
+    $("#shut").textContent="録画";$("#shut").classList.remove("rec");$("#camDone").disabled=false;camTop();if(camMode==="video")setTimeout(camDone,300)};
   rec.start(1000);recT0=Date.now();recTimer=setInterval(camTop,1000);$("#shut").textContent="止める";$("#shut").classList.add("rec");$("#camDone").disabled=true;camTop();
 }
 function alertCam(t){$("#camTop").textContent=t}
@@ -472,7 +472,7 @@ $("#q").oninput=renderList;
 $("#list").onclick=e=>{const b=e.target.closest("button[data-i]");if(b){pickCo(cos[+b.dataset.i]);$("#s3").scrollIntoView({behavior:"smooth",block:"start"})}};
 $("#selChg").onclick=()=>{if(!busy)pickCo(null)};
 $("#camPhoto").onclick=()=>openCam("photo");
-$("#vidBtn").onclick=()=>{if(sel)$("#vidIn").click()};
+$("#vidBtn").onclick=()=>{if(sel)openCam("video")};
 $("#vidIn").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f||!sel)return;
   await addFiles([f]);if(!busy)await send()};
 $("#pickF").onchange=async e=>{const fl=Array.from(e.target.files||[]);e.target.value="";if(!sel||!fl.length)return;await addFiles(fl);if(!busy)await send()};
