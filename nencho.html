@@ -147,6 +147,7 @@ header.hd .made{color:var(--sub);font-size:13px}
     <p class="lbl">だれの分か（分かれば。空でもかまいません）</p>
     <input type="text" id="whoIn" placeholder="例：本人の名前" autocomplete="off">
   </div>
+  <p style="margin:0 0 4px;font-size:14px;font-weight:700">保存する名前（自動で入ります。変えたいところだけ書き換えてください）</p><input type="text" id="fnName" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:10px;border:1px solid #bbb;margin-bottom:10px">
   <button type="button" class="btn red" id="camPhoto">カメラで撮る<small>何枚でも続けて撮れます。「終わり」を押すと、そのまま送ります</small></button>
   <button type="button" class="btn red" id="vidBtn">動画で撮る<small>アプリの中で高画質で撮ります。「止める」を押すと、そのまま送ります</small></button>
   <input type="file" id="vidIn" accept="video/*" capture="environment" class="hide">
@@ -366,7 +367,7 @@ function fileName(it,n,stamp){
 }
 async function send(){
   if(busy||!sel||!items.length)return;busy=true;show("#send",false);
-  const todo=items.slice(),stamp=stampNow(),total=todo.reduce((a,b)=>a+b.blob.size,0)||1;let done=0,ok=0,cnt={};
+  const todo=items.slice(),stamp=(window.nameBase?nameBase():stampNow()),total=todo.reduce((a,b)=>a+b.blob.size,0)||1;let done=0,ok=0,cnt={};
   try{
     const d=await destFolder();
     for(const it of todo){
@@ -493,6 +494,10 @@ window.addEventListener("beforeunload",e=>{if(busy||items.length){e.preventDefau
     if(pc){const n=String(pc).replace(/^0+/,"");const c=cos.find(x=>String(x.code).replace(/^0+/,"")===n);if(c){pickCo(c);$("#s3").scrollIntoView({block:"start"})}}}
 })();
 }
+</script>
+<script>
+/* 保存する名前：自動で日付_時刻が入る。書き換えたらその名前で保存し、保存のあと自動に戻す */
+(()=>{const el=document.getElementById("fnName");if(!el)return;const p=n=>String(n).padStart(2,"0");const now=()=>{const d=new Date();return`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};let ed=false;const fill=()=>{if(!ed)el.value=now()};el.addEventListener("input",()=>{ed=true});el.addEventListener("focus",()=>{ed=true});window.fnReset=()=>{ed=false;fill()};setInterval(fill,1000);fill();window.nameBase=()=>{const v=String(el.value||"").replace(/["*:<>?\/\\|#%]/g,"_").trim();clearTimeout(window.__fnT);window.__fnT=setTimeout(window.fnReset,1500);return v||now()}})();
 </script>
 </body>
 </html>
