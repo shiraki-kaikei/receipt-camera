@@ -120,8 +120,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
 <section class="card dis" id="s2">
   <h2><span class="no">3</span>撮る・選ぶ（そのまま保存されます）</h2>
   <div class="lock">先に2で保存する場所を選んでください</div>
-  <p class="lbl">書類の名前（分かれば。空でもかまいません）</p>
-  <input type="text" id="docName" placeholder="例：廃業届の控え" autocomplete="off">
+  <p style="margin:0 0 4px;font-size:14px;font-weight:700">保存する名前（自動で入ります。変えたいところだけ書き換えてください）</p><input type="text" id="fnName" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:10px;border:1px solid #bbb;margin-bottom:10px">
   <button type="button" class="btn red" id="camPhoto">写真を続けて撮る<small>何枚でも。「終わり」を押すと1つのPDFにして保存します</small></button>
   <button type="button" class="btn red" id="vidBtn">動画を撮る<small>アプリの中で高画質で撮ります。「止める」を押すと、そのまま保存します</small></button>
   <input type="file" id="vidIn" accept="video/*" capture="environment" class="hide">
@@ -313,7 +312,7 @@ async function pdf(pages){
 
 
 /* ===== 保存 ===== */
-function baseName(){const n=safe($("#docName").value||"");return stampNow()+(n?"_"+n:"")}
+function baseName(){return window.nameBase?nameBase():stampNow()}
 async function send(list){
   if(!sel||!list.length)return;
   if(busy){items.push(...list);return}
@@ -488,6 +487,10 @@ window.HZ=(()=>{
   },0);
   return{add,draw};
 })();
+</script>
+<script>
+/* 保存する名前：自動で日付_時刻が入る。書き換えたらその名前で保存し、保存のあと自動に戻す */
+(()=>{const el=document.getElementById("fnName");if(!el)return;const p=n=>String(n).padStart(2,"0");const now=()=>{const d=new Date();return`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};let ed=false;const fill=()=>{if(!ed)el.value=now()};el.addEventListener("input",()=>{ed=true});el.addEventListener("focus",()=>{ed=true});window.fnReset=()=>{ed=false;fill()};setInterval(fill,1000);fill();window.nameBase=()=>{const v=String(el.value||"").replace(/["*:<>?\/\\|#%]/g,"_").trim();clearTimeout(window.__fnT);window.__fnT=setTimeout(window.fnReset,1500);return v||now()}})();
 </script>
 </body>
 </html>
