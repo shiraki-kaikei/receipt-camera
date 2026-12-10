@@ -533,10 +533,11 @@ function camTop(){
   else if(rec&&rec.state==="recording"){const s=Math.floor((Date.now()-recT0)/1000);$("#camTop").textContent=`録画中 ${Math.floor(s/60)}:${pad(s%60)}　紙をゆっくりめくってください`}
   else $("#camTop").textContent=camShots.length?`${camShots.length}本撮りました。続けるときはもう一度「録画」`:"「録画」を押すと始まります";
 }
+function camView(u){let o=document.getElementById("camBig");if(!o){o=document.createElement("div");o.id="camBig";o.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#000;overflow:auto;display:none";o.innerHTML='<button type="button" style="position:sticky;top:0;width:100%;min-height:52px;border:0;background:#222;color:#fff;font:inherit;font-size:17px;font-weight:800">閉じる（撮影に戻る）</button><img alt="" style="width:100%;display:block">';o.querySelector("button").onclick=()=>{o.style.display="none"};document.body.appendChild(o)}o.querySelector("img").src=u;o.scrollTop=0;o.style.display="block"}
 function stripAdd(it){
   const d=document.createElement("div");d.innerHTML=it.url?`<img src="${it.url}" alt="">`:`<div style="height:64px;width:64px;display:grid;place-items:center;border:1px solid #fff;border-radius:4px;font-size:12px">動画<br>${mb(it.blob.size)}</div>`;
   const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","消す");
-  b.onclick=()=>{camShots=camShots.filter(x=>x!==it);d.remove();camTop()};d.appendChild(b);$("#strip").prepend(d);
+  b.onclick=()=>{camShots=camShots.filter(x=>x!==it);d.remove();camTop()};d.appendChild(b);const im=d.querySelector("img");if(im){im.style.cursor="pointer";im.onclick=()=>camView(it.url)};$("#strip").prepend(d);
 }
 async function shutter(){
   const v=$("#cv");if(!v.videoWidth)return;
