@@ -167,6 +167,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
     <button type="button" class="btn" id="doA">監査をする<small>この会社の監査をClaudeに頼みます</small></button>
     <div class="ask hide" id="askA"></div>
     <button type="button" class="btn" id="doR" style="opacity:.92">これまでの分からなかった物と答えを見る<small>見なくても監査はできます</small></button>
+    <button type="button" class="btn" id="doRall" style="opacity:.92">全部の会社の分から探す<small>前にどう判断したかを言葉で探せます</small></button>
     <div class="ask hide" id="askR"></div>
   </section>
 </div>
@@ -738,8 +739,17 @@ $("#save1").onclick=()=>save(false);$("#save2").onclick=()=>save(true);
 function kCsv(t){const R=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=ch}else if(ch=='"')q=true;else if(ch==','){row.push(f);f=""}else if(ch=='\n'){row.push(f);R.push(row);row=[];f=""}else if(ch!='\r')f+=ch}if(f||row.length){row.push(f);R.push(row)}return R.filter(r=>r.some(x=>String(x).trim()))}
 function kTable(t){const R=kCsv(String(t||"").replace(/^﻿/,""));if(R.length<2)return "<p>この会社には、まだ分からなかった物の記録はありません。</p>";const h=R[0],iA=h.findIndex(x=>x.includes("答え")),body=R.slice(1).reverse(),open=body.filter(r=>!(r[iA]||"").trim()).length;
  return `<p>${body.length}件（新しい順）。黄色は、まだ答えのない物です（${open}件）。答えのある物は、次の監査でそのとおり処理します。</p><div style="overflow:auto;max-height:420px"><table style="border-collapse:collapse;font-size:14px;line-height:1.5">`+`<tr>${h.map(x=>`<th style="border:1px solid #bbb;padding:4px 6px;white-space:nowrap">${esc(x)}</th>`).join("")}</tr>`+body.map(r=>`<tr${(r[iA]||"").trim()?"":' style="background:rgba(255,200,0,.18)"'}>${h.map((_,i)=>`<td style="border:1px solid #bbb;padding:4px 6px">${esc(r[i]||"")}</td>`).join("")}</tr>`).join("")+"</table></div>"}
-async function showR(){const c=sel;if(!c)return;show("#askR",true);$("#askR").innerHTML="<p>読んでいます…</p>";try{const r=await g(`/drives/${c.drive}/items/${c.id}:/${enc("確認一覧.csv")}:/content`,{},true);$("#askR").innerHTML=kTable(await r.text())}catch(e){$("#askR").innerHTML=e.status===404?"<p>この会社には、まだ分からなかった物の記録はありません。</p>":"<p>読めませんでした（"+esc(e.message||e)+"）</p>"}}
-$("#doR").onclick=showR;
+function kShow(box,t,title){const R=kCsv(String(t||"").replace(/^﻿/,""));if(R.length<2){box.innerHTML="<p>"+(title||"この会社")+"には、まだ分からなかった物の記録はありません。</p>";return}
+ const h=R[0],iA=h.findIndex(x=>x.includes("答え")),iP=h.findIndex(x=>x.includes("判断した人")),all=R.slice(1).reverse();let f="all";
+ box.innerHTML=`<p>${esc(title||"")}　全部で${all.length}件（新しい順）</p><input type="search" class="kQ" placeholder="言葉で探す（店・科目・金額など）" style="width:100%;min-height:44px;font-size:16px;padding:6px 10px;margin:4px 0"><div class="kF" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">${[["all","すべて"],["open","答えなし"],["zei","税理士判断"],["tan","担当者が判断"]].map(([k,l])=>`<button type="button" data-k="${k}" style="min-height:40px;padding:4px 12px;border-radius:20px;border:1px solid #999;background:none;color:inherit">${l}</button>`).join("")}</div><div class="kN"></div><div class="kT" style="overflow:auto;max-height:460px"></div>`;
+ const draw=()=>{const q=box.querySelector(".kQ").value.trim();const rs=all.filter(r=>{const a=(r[iA]||"").trim(),p=r[iP]||"";if(f==="open"&&a)return false;if(f==="zei"&&!/税理士/.test(p))return false;if(f==="tan"&&!/担当/.test(p))return false;return !q||r.join(" ").includes(q)});
+  box.querySelectorAll(".kF button").forEach(b=>{b.style.fontWeight=b.dataset.k===f?"800":"400";b.style.background=b.dataset.k===f?"rgba(128,128,128,.25)":"none"});
+  box.querySelector(".kN").textContent=`${rs.length}件。黄色はまだ答えのない物。`;
+  box.querySelector(".kT").innerHTML=`<table style="border-collapse:collapse;font-size:14px;line-height:1.5"><tr>${h.map(x=>`<th style="border:1px solid #bbb;padding:4px 6px;white-space:nowrap">${esc(x)}</th>`).join("")}</tr>`+rs.map(r=>`<tr${(r[iA]||"").trim()?"":' style="background:rgba(255,200,0,.18)"'}>${h.map((_,i)=>`<td style="border:1px solid #bbb;padding:4px 6px">${esc(r[i]||"")}</td>`).join("")}</tr>`).join("")+"</table>"};
+ box.querySelector(".kQ").oninput=draw;box.querySelector(".kF").onclick=e=>{const b=e.target.closest("button");if(b){f=b.dataset.k;draw()}};draw()}
+async function showRall(){const c=sel;if(!c)return;show("#askR",true);$("#askR").innerHTML="<p>全部の会社の一覧を探しています…</p>";try{const s=await g(`/drives/${c.drive}/root/search(q='${enc("白木さん確認一覧")}')?$select=id,name`);const f=(s.value||[]).find(e=>e.name==="白木さん確認一覧.csv");if(!f){$("#askR").innerHTML="<p>全部の会社の一覧は、まだありません。</p>";return}const r=await g(`/drives/${c.drive}/items/${f.id}/content`,{},true);kShow($("#askR"),await r.text(),"全部の会社")}catch(e){$("#askR").innerHTML="<p>読めませんでした（"+esc(e.message||e)+"）</p>"}}
+async function showR(){const c=sel;if(!c)return;show("#askR",true);$("#askR").innerHTML="<p>読んでいます…</p>";try{const r=await g(`/drives/${c.drive}/items/${c.id}:/${enc("確認一覧.csv")}:/content`,{},true);kShow($("#askR"),await r.text(),c.name)}catch(e){$("#askR").innerHTML=e.status===404?"<p>この会社には、まだ分からなかった物の記録はありません。</p>":"<p>読めませんでした（"+esc(e.message||e)+"）</p>"}}
+$("#doR").onclick=showR;$("#doRall").onclick=showRall;
 $("#doJ").onclick=()=>doAsk("j");$("#doA").onclick=()=>doAsk("a");$("#doI").onclick=()=>doAsk("i");
 window.addEventListener("beforeunload",e=>{if(busy||items.length){e.preventDefault();e.returnValue=""}});
 
