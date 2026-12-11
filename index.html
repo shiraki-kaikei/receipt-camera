@@ -89,6 +89,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
 .big{position:fixed;inset:0;z-index:60;background:#000;overflow:auto;display:none}
 .big img{width:100%;display:block}
 .big button{position:sticky;top:0;width:100%;min-height:52px;border:0;background:#222;color:#fff;font:inherit;font-size:17px;font-weight:800}
+.fols{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fols a{display:block;padding:10px 8px;border:2px solid #d8d4cc;border-radius:12px;background:#f3f1ec;text-decoration:none;color:#222;font-weight:700;text-align:center;font-size:15px;line-height:1.35}.fols a small{display:block;font-weight:400;font-size:12.5px;color:#666;margin-top:2px;overflow-wrap:anywhere}.fols a.no{opacity:.55;pointer-events:none}
 </style>
 </head>
 <body>
@@ -129,6 +130,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
       <span class="cd" id="cCode"></span><span class="nm" id="cName"></span>
       <button type="button" id="change">変える</button>
       <span class="stl" id="coSt"></span>
+      <div id="fol" class="hide" style="flex-basis:100%;margin-top:6px"><div class="lbl">この会社のフォルダーを開く</div><div class="fols" id="folList"></div></div>
     </div>
   </section>
 
@@ -431,11 +433,34 @@ async function scan(c){
   if(o)s.csv=(await kids(c.drive,o.id)).filter(isCsv).map(e=>e.name);
   stMap[c.id]=s;return s;
 }
+const KANSA_APP="https://claude.ai/artifact/L4bMGTHpARbooU7Fizgm3Z";
+const FOLS=[["yayoi","弥生仕訳フォルダー"],["shin","申告書フォルダー"],["nen","年末調整フォルダー"],["kansa","監査で使う場所"]];
+let folSeq=0;
+function folDraw(st){$("#folList").innerHTML=FOLS.map(([k,t])=>{const v=st[k],ok=v&&v.url;return`<a ${ok?`href="${esc(v.url)}" target="_blank" rel="noopener"`:""} class="${ok?"":"no"}">${t}<small>${esc(v?v.note:"探しています…")}</small></a>`}).join("")}
+const nz=s=>String(s).normalize("NFKC").replace(/[\s　]/g,"");
+const fhit=(l,code)=>l&&l.find(e=>{const n=nz(e.name);return n.startsWith(code)&&!/^\d/.test(n.slice(code.length))});
+async function folShin(c,kids){const code=c.code;if(!/^\d{4,6}$/.test(code))return null;const n=parseInt(code,10),mo=code.length>=5?Math.floor(n/100)%100:Math.floor(n/100);
+  const corp=async()=>{if(mo>=1&&mo<=12){const h=fhit(await kids(`申告関係/法人申告/${mo}月決算`),code);if(h)return h}return fhit(await kids("申告関係/法人申告"),code)};
+  const ind=async()=>{const top=await kids("申告関係/個人申告");if(!top)return null;const d=fhit(top,code);if(d)return d;const pre=n>=1600&&n<1700?"1600番":String(Math.floor(n/1000))+"000番";for(const gp of top.filter(e=>nz(e.name).startsWith(pre))){const h=fhit(await kids(gp.path),code);if(h)return h}return null};
+  return c.cat==="法人"?((await corp())||(await ind())):((await ind())||(await corp()))}
+async function folNen(c,kids){const code=c.code;if(!/^\d{4,6}$/.test(code))return null;const top=await kids("申告関係/年末調整");if(!top)return null;
+  const rs=top.filter(e=>/^R\d+/.test(nz(e.name))).sort((a,b)=>nz(b.name).localeCompare(nz(a.name))).slice(0,2);
+  for(const r of rs){const l=await kids(r.path);if(!l)continue;const h=fhit(l,code);if(h)return{...h,yr:nz(r.name)};for(const gp of l.filter(e=>/^000\d/.test(nz(e.name)))){const h2=fhit(await kids(gp.path),code);if(h2)return{...h2,yr:nz(r.name)}}}return null}
+async function folLoad(c){const my=++folSeq,st={};const put=(k,v)=>{if(my!==folSeq)return;st[k]=v;folDraw(st)};
+  show("#fol",true);folDraw(st);put("kansa",{url:KANSA_APP,note:"開いたら会社を選ぶ"});
+  try{put("yayoi",{url:await folUrlCo(c),note:"未処理・処理済・出力"})}catch(e){put("yayoi",{note:"開けませんでした"})}
+  try{const h=await folShin(c,folKids);put("shin",h?{url:await folUrlOf(h),note:h.name}:{note:"見つかりません"})}catch(e){put("shin",{note:"見つかりません"})}
+  try{const h=await folNen(c,folKids);put("nen",h?{url:await folUrlOf(h),note:`${h.yr}　${h.name}`}:{note:"見つかりません"})}catch(e){put("nen",{note:"見つかりません"})}
+}
+async function folKids(path){try{const j=await g(`/drives/${sel.drive}/root:/${path.split("/").map(encodeURIComponent).join("/")}:/children?$select=name,webUrl,folder&$top=999`);return(j.value||[]).filter(e=>e.folder).map(e=>({name:e.name,url:e.webUrl,path:path+"/"+e.name}))}catch(e){return null}}
+async function folUrlOf(h){return h.url}
+async function folUrlCo(c){const j=await g(`/drives/${c.drive}/items/${c.id}?$select=webUrl`);return j.webUrl}
 async function choose(c){
   if(!c)return;sel=c;const k="recent:"+dest.id,rec=ls.get(k,[]).filter(x=>x!==c.id);rec.unshift(c.id);ls.set(k,rec.slice(0,8));
   $("#cCode").textContent=c.code||c.cat||"";$("#cName").textContent=c.name;show("#pick",false);show("#chosen",true);
   ["#s2","#s3","#s4"].forEach(s=>$(s).classList.remove("dis"));["#ask3","#askJ","#askI","#askA"].forEach(s=>show(s,false));msg("#m3","");upd();
   $("#coSt").textContent=stLine(c);
+  folLoad(c);
   PEND.take().then(a=>{if(sel!==c||!a.length)return;const have=new Set(items.map(x=>x.pid));const add=a.filter(x=>!have.has(x.pid));if(!add.length)return;items.push(...add);renderTray();PEND.hide();msg("#m3",`前に「保存する」を押していなかった ${add.length} 件を戻しました。下の「保存する」を押してください。`,"ng")});
   setOdLinks(null);try{await scan(c);if(sel===c)$("#coSt").textContent=stLine(c);if(!c.unpUrl)prepOd(c,true);else if(sel===c)setOdLinks(c)}catch(e){if(sel===c)$("#coSt").textContent="状態を確認できませんでした（"+e.message+"）"}
 }
