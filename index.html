@@ -433,6 +433,7 @@ async function choose(c){
   $("#cCode").textContent=c.code||c.cat||"";$("#cName").textContent=c.name;show("#pick",false);show("#chosen",true);
   ["#s2","#s3","#s4"].forEach(s=>$(s).classList.remove("dis"));["#ask3","#askJ","#askI","#askA"].forEach(s=>show(s,false));msg("#m3","");upd();
   $("#coSt").textContent=stLine(c);
+  PEND.take().then(a=>{if(sel!==c||!a.length)return;const have=new Set(items.map(x=>x.pid));const add=a.filter(x=>!have.has(x.pid));if(!add.length)return;items.push(...add);renderTray();PEND.hide();msg("#m3",`前に「保存する」を押していなかった ${add.length} 件を戻しました。下の「保存する」を押してください。`,"ng")});
   setOdLinks(null);try{await scan(c);if(sel===c)$("#coSt").textContent=stLine(c);if(!c.unpUrl)prepOd(c,true);else if(sel===c)setOdLinks(c)}catch(e){if(sel===c)$("#coSt").textContent="状態を確認できませんでした（"+e.message+"）"}
 }
 async function addCo(){
@@ -534,10 +535,26 @@ function camTop(){
   else $("#camTop").textContent=camShots.length?`${camShots.length}本撮りました。続けるときはもう一度「録画」`:"「録画」を押すと始まります";
 }
 function camView(u){let o=document.getElementById("camBig");if(!o){o=document.createElement("div");o.id="camBig";o.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#000;overflow:auto;display:none";o.innerHTML='<button type="button" style="position:sticky;top:0;width:100%;min-height:52px;border:0;background:#222;color:#fff;font:inherit;font-size:17px;font-weight:800">閉じる（撮影に戻る）</button><img alt="" style="width:100%;display:block">';o.querySelector("button").onclick=()=>{o.style.display="none"};document.body.appendChild(o)}o.querySelector("img").src=u;o.scrollTop=0;o.style.display="block"}
-function stripAdd(it){
+
+/* 保存前の写真の控え（携帯の中。保存できたら消す） */
+const PEND={d:null,open(){return this.d||(this.d=new Promise((ok,ng)=>{try{const r=indexedDB.open("rcPend",1);r.onupgradeneeded=()=>r.result.createObjectStore("it",{keyPath:"pid"});r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}catch(e){ng(e)}}))},
+ async tx(m,f){const d=await this.open();return new Promise((ok,ng)=>{const x=d.transaction("it",m);const r=f(x.objectStore("it"));x.oncomplete=()=>ok(r&&r.result);x.onerror=()=>ng(x.error)})},
+ key(){return sel?String(sel.id):""},
+ async put(it){try{if(!sel||!it||!it.blob)return;if(!it.pid)it.pid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);const co=this.key(),coName=sel.label||sel.name||"";
+   await this.tx("readwrite",s=>s.put({pid:it.pid,co,coName,kind:it.kind,blob:it.blob,name:it.name||"",ext:it.ext||"",w:it.w||0,h:it.h||0,at:Date.now()}))}catch(e){}},
+ async del(arr){try{for(const it of arr||[])if(it&&it.pid)await this.tx("readwrite",s=>s.delete(it.pid))}catch(e){}},
+ async all(){try{return(await this.tx("readonly",s=>s.getAll()))||[]}catch(e){return[]}},
+ async take(){const co=this.key();if(!co)return[];const a=(await this.all()).filter(o=>o.co===co).sort((x,y)=>x.at-y.at);
+   return a.map(o=>({kind:o.kind,blob:o.blob,name:o.name,ext:o.ext,w:o.w,h:o.h,pid:o.pid,url:o.kind==="photo"?URL.createObjectURL(o.blob):""}))},
+ async notice(){const a=await this.all();if(!a.length)return;const g={};for(const o of a){(g[o.co]=g[o.co]||{n:0,name:o.coName}).n++}
+   let b=document.getElementById("pendBox");if(!b){b=document.createElement("div");b.id="pendBox";b.style.cssText="background:#fdecea;border:2px solid #c62828;border-radius:12px;padding:12px 14px;margin:10px 0;font-size:16px;line-height:1.6;font-weight:700";const w=document.querySelector(".wrap")||document.body;w.insertBefore(b,w.firstChild)}
+   b.innerHTML="「保存する」を押していない写真・動画が残っています。<br>"+Object.values(g).map(x=>"・"+esc(x.name||"（会社名なし）")+"　"+x.n+"件").join("<br>")+"<br><span style='font-weight:400'>下でその会社を選ぶと出てきます。そのあと保存してください。</span>"},
+ hide(){const b=document.getElementById("pendBox");if(b)b.remove()}};
+setTimeout(()=>PEND.notice(),600);
+function stripAdd(it){PEND.put(it);
   const d=document.createElement("div");d.innerHTML=it.url?`<img src="${it.url}" alt="">`:`<div style="height:64px;width:64px;display:grid;place-items:center;border:1px solid #fff;border-radius:4px;font-size:12px">動画<br>${mb(it.blob.size)}</div>`;
   const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","消す");
-  b.onclick=()=>{camShots=camShots.filter(x=>x!==it);d.remove();camTop()};d.appendChild(b);const im=d.querySelector("img");if(im){im.style.cursor="pointer";im.onclick=()=>camView(it.url)};$("#strip").prepend(d);
+  b.onclick=()=>{PEND.del([it]);camShots=camShots.filter(x=>x!==it);d.remove();camTop()};d.appendChild(b);const im=d.querySelector("img");if(im){im.style.cursor="pointer";im.onclick=()=>camView(it.url)};$("#strip").prepend(d);
 }
 async function shutter(){
   const v=$("#cv");if(!v.videoWidth)return;
@@ -592,13 +609,13 @@ async function save(thenJ){
       if(!batch.pdfJob){batch.pi++;batch.pdfJob={nm:`${batch.stamp}_写真${batch.pi>1?"_"+batch.pi:""}.pdf`,blob:await pdf(ph),src:ph}}
       const j=batch.pdfJob;msg("#m3",`写真${ph.length}枚を送っています…`);
       await upload(c.drive,fid,j.nm,j.blob,p=>bar((doneB+p*ph.reduce((a,x)=>a+x.blob.size,0))/total));
-      doneB+=ph.reduce((a,x)=>a+x.blob.size,0);batch.names.push(j.nm);items=items.filter(x=>!j.src.includes(x));batch.pdfJob=null;renderTray();
+      doneB+=ph.reduce((a,x)=>a+x.blob.size,0);batch.names.push(j.nm);PEND.del(j.src);items=items.filter(x=>!j.src.includes(x));batch.pdfJob=null;renderTray();
     }
     for(const v of items.filter(i=>i.kind!=="photo")){
       if(!v.nm)v.nm=v.kind==="video"?`${batch.stamp}_動画_${++batch.vi}${v.ext||".mp4"}`:`${batch.stamp}_${safe(v.name)}`;
       msg("#m3",`送っています：${v.nm}（${mb(v.blob.size)}）`);
       await upload(c.drive,fid,v.nm,v.blob,p=>bar((doneB+p*v.blob.size)/total));
-      doneB+=v.blob.size;batch.names.push(v.nm);items=items.filter(x=>x!==v);renderTray();
+      doneB+=v.blob.size;batch.names.push(v.nm);PEND.del([v]);items=items.filter(x=>x!==v);renderTray();
     }
   }catch(e){ok=false;if(e.login){msg("#m3","サインインが切れました。設定からサインインし直して、もう一度押してください","ng")}else msg("#m3","途中で止まりました（"+e.message+"）。送れた分は保存済みです。もう一度押すと続きから送ります","ng")}
   busy=false;bar(null);await wake(false);upd();
@@ -713,7 +730,7 @@ document.addEventListener("paste",e=>{const f=e.clipboardData&&e.clipboardData.f
 ["dragenter","dragover"].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();$("#drop").classList.add("on")}));
 ["dragleave","drop"].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==="drop"||!e.relatedTarget)$("#drop").classList.remove("on")}));
 document.addEventListener("drop",e=>{if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
-$("#tray").onclick=e=>{const x=e.target.closest("button[data-x]");if(x){const it=items[+x.dataset.x];items.splice(+x.dataset.x,1);if(batch&&batch.pdfJob&&batch.pdfJob.src.includes(it))batch.pdfJob=null;renderTray();return}const v=e.target.closest("img[data-v]");if(v){$("#bigImg").src=v.src;$("#big").style.display="block"}};
+$("#tray").onclick=e=>{const x=e.target.closest("button[data-x]");if(x){const it=items[+x.dataset.x];PEND.del([it]);items.splice(+x.dataset.x,1);if(batch&&batch.pdfJob&&batch.pdfJob.src.includes(it))batch.pdfJob=null;renderTray();return}const v=e.target.closest("img[data-v]");if(v){$("#bigImg").src=v.src;$("#big").style.display="block"}};
 $("#bigClose").onclick=()=>{$("#big").style.display="none"};
 $("#save1").onclick=()=>save(false);$("#save2").onclick=()=>save(true);
 $("#doJ").onclick=()=>doAsk("j");$("#doA").onclick=()=>doAsk("a");$("#doI").onclick=()=>doAsk("i");
