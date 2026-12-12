@@ -626,6 +626,15 @@ const dur=r=>r>=60?`${Math.floor(r/60)}分${r%60?r%60+"秒":""}`:`${r}秒`;
 function bar(p){show("#bar",p!=null);const m=$("#eta");if(p==null){barT0=0;m.textContent="";return}
   $("#bar i").style.width=Math.round(p*100)+"%";if(!barT0)barT0=Date.now();const el=(Date.now()-barT0)/1000;
   m.textContent=`送っています ${Math.round(p*100)}%　`+(p>0.02&&el>2?`あと約${dur(Math.max(1,Math.round(el*(1-p)/p)))}`:"残り時間を計算しています…")}
+let _pdflib=null;
+function loadPdfLib(){if(window.PDFLib)return Promise.resolve(window.PDFLib);if(_pdflib)return _pdflib;_pdflib=new Promise((ok,ng)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";s.onload=()=>window.PDFLib?ok(window.PDFLib):ng(new Error("x"));s.onerror=()=>{_pdflib=null;ng(new Error("x"))};document.head.appendChild(s)});return _pdflib}
+async function splitPdf(blob,name){const one=[{name,blob}];try{
+  const L=await loadPdfLib(),doc=await L.PDFDocument.load(await blob.arrayBuffer(),{ignoreEncryption:true}),n=doc.getPageCount();
+  const MAXB=8e6;if(n<=20&&blob.size<=MAXB)return one;
+  const per=Math.max(1,Math.min(20,Math.floor(n*MAXB/blob.size)||1)),m=Math.ceil(n/per),base=name.replace(/\.pdf$/i,""),out=[];
+  for(let k=0;k<m;k++){const nd=await L.PDFDocument.create(),idx=[];for(let i=k*per;i<Math.min(n,(k+1)*per);i++)idx.push(i);(await nd.copyPages(doc,idx)).forEach(p=>nd.addPage(p));
+    out.push({name:`${base}_分割${k+1}of${m}（${idx[0]+1}-${idx[idx.length-1]+1}ページ）.pdf`,blob:new Blob([await nd.save()],{type:"application/pdf"})})}
+  return out}catch(e){return one}}
 async function save(thenJ){
   if(busy||!sel||!items.length)return;busy=true;upd();show("#ask3",false);await wake(true);bar(0);
   const c=sel;if(!batch||batch.co!==c)batch={co:c,stamp:(window.nameBase?nameBase():stampNow()),names:[],vi:0,pi:0};
@@ -634,16 +643,19 @@ async function save(thenJ){
     const fid=await unproc(c);
     const ph=items.filter(i=>i.kind==="photo");
     if(ph.length){
-      if(!batch.pdfJob){batch.pi++;batch.pdfJob={nm:`${batch.stamp}_写真${batch.pi>1?"_"+batch.pi:""}.pdf`,blob:await pdf(ph),src:ph}}
-      const j=batch.pdfJob;msg("#m3",`写真${ph.length}枚を送っています…`);
-      await upload(c.drive,fid,j.nm,j.blob,p=>bar((doneB+p*ph.reduce((a,x)=>a+x.blob.size,0))/total));
-      doneB+=ph.reduce((a,x)=>a+x.blob.size,0);batch.names.push(j.nm);PEND.del(j.src);items=items.filter(x=>!j.src.includes(x));batch.pdfJob=null;renderTray();
+      const gs=[];let cur=[],gz=0;for(const p of ph){if(cur.length&&(cur.length>=20||gz+p.blob.size>8e6)){gs.push(cur);cur=[];gz=0}cur.push(p);gz+=p.blob.size}if(cur.length)gs.push(cur);
+      for(const gp of gs){batch.pi++;const nm=`${batch.stamp}_写真${(batch.pi>1||gs.length>1)?"_"+batch.pi:""}.pdf`,blob=await pdf(gp),gsz=gp.reduce((a,x)=>a+x.blob.size,0);
+        msg("#m3",`写真${gp.length}枚を送っています…${gs.length>1?"（多いので分けて送ります）":""}`);
+        await upload(c.drive,fid,nm,blob,p=>bar((doneB+p*gsz)/total));
+        doneB+=gsz;batch.names.push(nm);PEND.del(gp);items=items.filter(x=>!gp.includes(x));renderTray()}
     }
     for(const v of items.filter(i=>i.kind!=="photo")){
       if(!v.nm)v.nm=v.kind==="video"?`${batch.stamp}_動画_${++batch.vi}${v.ext||".mp4"}`:`${batch.stamp}_${safe(v.name)}`;
-      msg("#m3",`送っています：${v.nm}（${mb(v.blob.size)}）`);
-      await upload(c.drive,fid,v.nm,v.blob,p=>bar((doneB+p*v.blob.size)/total));
-      doneB+=v.blob.size;batch.names.push(v.nm);PEND.del([v]);items=items.filter(x=>x!==v);renderTray();
+      if(v.kind==="file"&&/\.pdf$/i.test(v.nm)&&!v.parts){msg("#m3",`大きいPDFは分けています：${v.nm}`);v.parts=await splitPdf(v.blob,v.nm)}
+      const parts=v.parts||[{name:v.nm,blob:v.blob}];v.pd=v.pd||0;
+      for(;v.pd<parts.length;v.pd++){const pp=parts[v.pd];msg("#m3",`送っています：${pp.name}（${mb(pp.blob.size)}）`);
+        await upload(c.drive,fid,pp.name,pp.blob,p=>bar(Math.min(1,(doneB+p*pp.blob.size)/total)));doneB+=pp.blob.size;batch.names.push(pp.name)}
+      PEND.del([v]);items=items.filter(x=>x!==v);renderTray();
     }
   }catch(e){ok=false;if(e.login){msg("#m3","サインインが切れました。設定からサインインし直して、もう一度押してください","ng")}else msg("#m3","途中で止まりました（"+e.message+"）。送れた分は保存済みです。もう一度押すと続きから送ります","ng")}
   busy=false;bar(null);await wake(false);upd();
