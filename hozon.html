@@ -379,7 +379,7 @@ function swipeView(getList,start){let k=start;const o=document.createElement("di
   let sx=null,sy=null;o.addEventListener("touchstart",e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
   o.addEventListener("touchend",e=>{if(sx==null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))go(dx<0?1:-1)},{passive:true});
   const kd=e=>{if(e.key==="ArrowLeft")go(-1);else if(e.key==="ArrowRight")go(1);else if(e.key==="Escape")close()};document.addEventListener("keydown",kd);draw()}
-function camView(u){const L=()=>camShots.filter(x=>x.url).map(x=>({url:x.url}));swipeView(L,Math.max(0,L().findIndex(x=>x.url===u)))}
+function camView(u){const L=()=>camShots.filter(x=>x.url).map(x=>({url:x.url,del:()=>{PEND.del([x]);camShots=camShots.filter(y=>y!==x);if(x._d)x._d.remove();camTop()}}));swipeView(L,Math.max(0,L().findIndex(x=>x.url===u)))}
 
 /* 保存前の写真の控え（携帯の中。保存できたら消す） */
 const PEND={d:null,open(){return this.d||(this.d=new Promise((ok,ng)=>{try{const r=indexedDB.open("rcPend",1);r.onupgradeneeded=()=>r.result.createObjectStore("it",{keyPath:"pid"});r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}catch(e){ng(e)}}))},
@@ -399,7 +399,7 @@ setTimeout(()=>PEND.notice(),600);
 function stripAdd(it){PEND.put(it);
   const d=document.createElement("div");d.innerHTML=it.url?`<img src="${it.url}" alt="">`:`<div style="height:64px;width:64px;display:grid;place-items:center;border:1px solid #fff;border-radius:4px;font-size:12px">動画<br>${mb(it.blob.size)}</div>`;
   const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","消す");
-  b.onclick=()=>{PEND.del([it]);camShots=camShots.filter(x=>x!==it);d.remove();camTop()};d.appendChild(b);const im=d.querySelector("img");if(im){im.style.cursor="pointer";im.onclick=()=>camView(it.url)};$("#strip").prepend(d);
+  it._d=d;b.onclick=()=>{PEND.del([it]);camShots=camShots.filter(x=>x!==it);d.remove();camTop()};d.appendChild(b);const im=d.querySelector("img");if(im){im.style.cursor="pointer";im.onclick=()=>camView(it.url)};$("#strip").prepend(d);
 }
 async function shutter(){
   const v=$("#cv");if(!v.videoWidth)return;
@@ -520,13 +520,14 @@ window.HZ=(()=>{
 </script>
 <script>
 /* 前に書いた名前：書き換えて保存した前回の名前を1つ覚えて、押すと入るようにする */
+let fnAuto=false;try{fnAuto=localStorage.getItem("fnAuto")==="1"}catch(e){}
 let fnHist=[];try{fnHist=JSON.parse(localStorage.getItem("fnHist")||"[]").slice(0,1)}catch(e){}
-function fnHistDraw(){let w=document.getElementById("fnHistW");const el=document.getElementById("fnName");if(!el)return;if(!w){w=document.createElement("div");w.id="fnHistW";w.style.cssText="margin:4px 0 10px";el.insertAdjacentElement("afterend",w);w.addEventListener("click",e=>{const b=e.target.closest("button[data-h]");if(!b)return;el.value=b.dataset.h;el.dispatchEvent(new Event("input"));el.focus()})}
+function fnHistDraw(){let w=document.getElementById("fnHistW");const el=document.getElementById("fnName");if(!el)return;if(!w){w=document.createElement("div");w.id="fnHistW";w.style.cssText="margin:4px 0 10px";el.insertAdjacentElement("afterend",w);w.addEventListener("click",e=>{const b=e.target.closest("button[data-h]");if(!b)return;el.value=b.dataset.h;el.dispatchEvent(new Event("input"));el.focus()});w.addEventListener("change",e=>{if(e.target.id!=="fnAutoC")return;fnAuto=e.target.checked;try{localStorage.setItem("fnAuto",fnAuto?"1":"0")}catch(x){}if(window.fnReset)window.fnReset()})}
   const q=x=>String(x).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
-  w.innerHTML=fnHist.length?`<div style="font-size:14px;font-weight:700;margin-bottom:4px">前回の名前（押すと入ります）</div><div style="display:flex;flex-wrap:wrap;gap:6px">`+fnHist.map(h=>`<button type="button" data-h="${q(h)}" style="font:inherit;font-size:15px;padding:8px 12px;border-radius:16px;border:1px solid #bbb;background:#f5f5f5;color:#000">${q(h)}</button>`).join("")+`</div>`:""}
+  w.innerHTML=fnHist.length?`<div style="font-size:14px;font-weight:700;margin-bottom:4px">前回の名前（押すと入ります）</div><div style="display:flex;flex-wrap:wrap;gap:6px">`+fnHist.map(h=>`<button type="button" data-h="${q(h)}" style="font:inherit;font-size:15px;padding:8px 12px;border-radius:16px;border:1px solid #bbb;background:#f5f5f5;color:#000">${q(h)}</button>`).join("")+`</div><label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:15px;font-weight:700"><input type="checkbox" id="fnAutoC" style="width:22px;height:22px" ${fnAuto?"checked":""}>いつも前回の名前を使う</label>`:""}
 function fnHistAdd(v){fnHist=[v,...fnHist.filter(x=>x!==v)].slice(0,1);try{localStorage.setItem("fnHist",JSON.stringify(fnHist))}catch(e){}fnHistDraw()}
 /* 保存する名前：自動で日付_時刻が入る。書き換えたらその名前で保存し、保存のあと自動に戻す */
-(()=>{const el=document.getElementById("fnName");if(!el)return;const p=n=>String(n).padStart(2,"0");const now=()=>{const d=new Date();return`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};let ed=false;const fill=()=>{if(!ed)el.value=now()};el.addEventListener("input",()=>{ed=true});el.addEventListener("focus",()=>{ed=true});window.fnReset=()=>{ed=false;fill()};setInterval(fill,1000);fill();fnHistDraw();window.nameBase=()=>{const v=String(el.value||"").replace(/["*:<>?\/\\|#%]/g,"_").trim();if(v&&!/^\d{8}_\d{6}$/.test(v))fnHistAdd(v);clearTimeout(window.__fnT);window.__fnT=setTimeout(window.fnReset,1500);return v||now()}})();
+(()=>{const el=document.getElementById("fnName");if(!el)return;const p=n=>String(n).padStart(2,"0");const now=()=>{const d=new Date();return`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`};let ed=false;const fill=()=>{if(!ed)el.value=(fnAuto&&fnHist[0])?fnHist[0]:now()};el.addEventListener("input",()=>{ed=true});el.addEventListener("focus",()=>{ed=true});window.fnReset=()=>{ed=false;fill()};setInterval(fill,1000);fill();fnHistDraw();window.nameBase=()=>{const v=String(el.value||"").replace(/["*:<>?\/\\|#%]/g,"_").trim();if(v&&!/^\d{8}_\d{6}$/.test(v))fnHistAdd(v);clearTimeout(window.__fnT);window.__fnT=setTimeout(window.fnReset,1500);return v||now()}})();
 </script>
 </body>
 </html>
