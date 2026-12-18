@@ -601,7 +601,7 @@ async function shutter(){
   const v=$("#cv");if(!v.videoWidth)return;
   if(camMode==="photo"){
     const f=$("#flash");f.style.opacity=.8;setTimeout(()=>f.style.opacity=0,120);if(navigator.vibrate)navigator.vibrate(30);
-    try{const j=await photoJ(v);const it={kind:"photo",...j};camShots.push(it);stripAdd(it);camTop()}catch(e){}
+    try{let src=v;try{if(window.ImageCapture&&stream){const pb=await new ImageCapture(stream.getVideoTracks()[0]).takePhoto();if(pb&&pb.size)src=await createImageBitmap(pb)}}catch(x){}const j=await photoJ(src);const it={kind:"photo",...j};camShots.push(it);stripAdd(it);camTop()}catch(e){}
     return;
   }
   if(rec&&rec.state==="recording"){rec.stop();return}
